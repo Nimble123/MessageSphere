@@ -9755,13 +9755,13 @@
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="btn-operator-download-selected" class="btn-action btn-action-secondary" style="font-size:0.82rem;padding:7px 14px;display:flex;align-items:center;gap:6px;" disabled>
+            <button id="btn-operator-download-selected" class="btn-action btn-action-secondary" style="font-size:0.82rem;padding:7px 14px;display:flex;align-items:center;gap:6px;">
               <i data-lucide="download" style="width:14px;height:14px;"></i> Download Selected (<span id="operator-selected-count">0</span>)
             </button>
-            <button id="btn-operator-bulk-approve" class="btn-action" style="background:#3b82f6;color:white;font-size:0.82rem;padding:7px 14px;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;" disabled>
+            <button id="btn-operator-bulk-approve" class="btn-action" style="background:#3b82f6;color:white;font-size:0.82rem;padding:7px 14px;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;">
               <i data-lucide="check" style="width:14px;height:14px;"></i> Mark as Approved
             </button>
-            <button id="btn-operator-bulk-complete" class="btn-action" style="background:#10b981;color:white;font-size:0.82rem;padding:7px 14px;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;" disabled>
+            <button id="btn-operator-bulk-complete" class="btn-action" style="background:#10b981;color:white;font-size:0.82rem;padding:7px 14px;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;">
               <i data-lucide="check-check" style="width:14px;height:14px;"></i> Mark as Completed
             </button>
           </div>
@@ -9770,8 +9770,8 @@
         <div class="table-container" style="max-height:380px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:var(--radius-md);">
           <table style="width:100%;border-collapse:collapse;">
             <thead>
-              <tr style="background:#f8fafc;position:sticky;top:0;z-index:1;">
-                <th style="width:36px;text-align:center;"><input type="checkbox" id="operator-check-all"></th>
+              <tr style="background:#f8fafc;position:sticky;top:0;z-index:2;">
+                <th style="width:36px;text-align:center;position:sticky;left:0;background:#f8fafc;z-index:3;"><input type="checkbox" id="operator-check-all"></th>
                 <th>ID</th>
                 <th>Campaign Title</th>
                 <th>Sender / User</th>
@@ -9780,10 +9780,11 @@
                 <th>Media</th>
                 <th>Status</th>
                 <th>Submitted At</th>
+                <th style="text-align:right;min-width:130px;">Actions</th>
               </tr>
             </thead>
             <tbody id="operator-queue-tbody">
-              <tr><td colspan="9" style="text-align:center;padding:30px;color:var(--slate-400);">Loading queue...</td></tr>
+              <tr><td colspan="10" style="text-align:center;padding:30px;color:var(--slate-400);">Loading queue...</td></tr>
             </tbody>
           </table>
         </div>
@@ -10818,6 +10819,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 
   <!-- APPLICATION JAVASCRIPT -->
-  <script src="app.js?v=202611211225"></script>
+  <script src="app.js?v=202611231055"></script>
 </body>
 </html>

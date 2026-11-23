@@ -5986,6 +5986,7 @@ window.updateCampaignStatus = function(campaignId, status) {
         currentUser = updatedUser;
         updateCreditDisplays();
         loadCampaigns();
+        if (typeof loadOperatorQueue === 'function') loadOperatorQueue();
       } catch (err) {
         showToast('error', 'Update Failed', err.message);
       }
@@ -14439,7 +14440,7 @@ function renderOperatorQueueRows() {
   });
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:35px 20px;color:var(--slate-500);">
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:35px 20px;color:var(--slate-500);">
       <div style="font-weight:600;font-size:0.95rem;color:var(--slate-700);margin-bottom:4px;">No campaigns found in '${escapeHtml(currentOperatorFilter)}' queue.</div>
       <div style="font-size:0.8rem;color:var(--slate-400);margin-bottom:12px;">All campaigns on the platform are visible in the main Campaigns & Broadcasts Hub.</div>
       <button type="button" class="btn-action btn-action-primary" onclick="closeModal('modal-operator-dispatch'); switchView('view-campaigns');" style="padding:6px 14px;font-size:0.8rem;">
@@ -14471,9 +14472,37 @@ function renderOperatorQueueRows() {
     const dateStr = c.created_at ? new Date(c.created_at).toLocaleString() : '-';
     const isChecked = selectedOperatorCampaignIds.has(c.id);
 
+    let rowActionBtn = '';
+    if (c.status === 'Submitted') {
+      rowActionBtn = `
+        <button type="button" class="btn-action btn-action-success" onclick="event.stopPropagation(); updateCampaignStatus(${c.id}, 'Approved');" style="padding:4px 9px;font-size:0.75rem;display:inline-flex;align-items:center;gap:3px;" title="Approve Campaign">
+          <i data-lucide="check" style="width:12px;height:12px;"></i> Approve
+        </button>
+        <button type="button" class="btn-action btn-action-danger" onclick="event.stopPropagation(); updateCampaignStatus(${c.id}, 'Rejected');" style="padding:4px 9px;font-size:0.75rem;display:inline-flex;align-items:center;gap:3px;" title="Reject & Refund">
+          <i data-lucide="x" style="width:12px;height:12px;"></i> Reject
+        </button>
+      `;
+    } else if (c.status === 'Approved') {
+      rowActionBtn = `
+        <button type="button" class="btn-action btn-action-primary" onclick="event.stopPropagation(); updateCampaignStatus(${c.id}, 'Completed');" style="padding:4px 10px;font-size:0.75rem;display:inline-flex;align-items:center;gap:4px;background:#059669;color:white;border-color:#059669;" title="Mark physical dispatch complete">
+          <i data-lucide="send" style="width:12px;height:12px;"></i> Mark Completed
+        </button>
+      `;
+    } else if (c.status === 'Completed' || c.status === 'Report Updated') {
+      rowActionBtn = `
+        <span style="font-size:0.75rem;color:#059669;font-weight:600;display:inline-flex;align-items:center;gap:3px;padding:3px 6px;background:#ecfdf5;border-radius:4px;"><i data-lucide="check-check" style="width:13px;height:13px;"></i> Dispatched</span>
+      `;
+    }
+
+    const detailBtn = `
+      <button type="button" class="btn-action btn-action-secondary" onclick="event.stopPropagation(); openCampaignDetailModal(${c.id});" style="padding:4px 8px;font-size:0.75rem;display:inline-flex;align-items:center;gap:3px;" title="View Details">
+        <i data-lucide="eye" style="width:12px;height:12px;"></i> Details
+      </button>
+    `;
+
     return `
-      <tr data-campaign-id="${c.id}" ${isScheduled ? 'style="background:#fffdfa;"' : ''}>
-        <td style="text-align:center;">
+      <tr data-campaign-id="${c.id}" style="cursor:pointer;${isChecked ? 'background:#f0fdf4;' : (isScheduled ? 'background:#fffdfa;' : '')}">
+        <td style="text-align:center;position:sticky;left:0;background:inherit;z-index:1;">
           <input type="checkbox" class="operator-row-checkbox" value="${c.id}" ${isChecked ? 'checked' : ''}>
         </td>
         <td style="font-weight:700;color:var(--slate-900);">#${c.id}</td>
@@ -14487,6 +14516,12 @@ function renderOperatorQueueRows() {
         <td>${hasMedia}</td>
         <td>${statusBadge}</td>
         <td style="font-size:0.75rem;color:var(--slate-500);">${dateStr}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          <div style="display:inline-flex;align-items:center;gap:5px;justify-content:flex-end;">
+            ${rowActionBtn}
+            ${detailBtn}
+          </div>
+        </td>
       </tr>
     `;
   }).join('');
@@ -14498,10 +14533,13 @@ function renderOperatorQueueRows() {
   checkboxes.forEach(cb => {
     cb.addEventListener('change', () => {
       const id = parseInt(cb.value, 10);
+      const row = cb.closest('tr');
       if (cb.checked) {
         selectedOperatorCampaignIds.add(id);
+        if (row) row.style.background = '#f0fdf4';
       } else {
         selectedOperatorCampaignIds.delete(id);
+        if (row) row.style.background = '';
       }
       if (operatorCheckAll) {
         const visibleCheckboxes = document.querySelectorAll('.operator-row-checkbox');
@@ -14509,6 +14547,18 @@ function renderOperatorQueueRows() {
         operatorCheckAll.checked = allVisibleChecked;
       }
       updateOperatorActionButtons();
+    });
+  });
+
+  // Clicking on row toggles selection
+  tbody.querySelectorAll('tr[data-campaign-id]').forEach(tr => {
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input')) return;
+      const cb = tr.querySelector('.operator-row-checkbox');
+      if (cb) {
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change'));
+      }
     });
   });
 
@@ -14570,7 +14620,7 @@ async function loadOperatorQueue() {
 
     if (!operatorQueueCampaigns.length) {
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:35px 20px;color:var(--slate-500);">
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:35px 20px;color:var(--slate-500);">
           <div style="font-weight:600;font-size:0.95rem;color:var(--slate-700);margin-bottom:4px;">No campaigns pending in dispatch queue.</div>
           <div style="font-size:0.8rem;color:var(--slate-400);margin-bottom:12px;">All platform campaigns are visible in the main Campaigns & Broadcasts Hub.</div>
           <button type="button" class="btn-action btn-action-primary" onclick="closeModal('modal-operator-dispatch'); switchView('view-campaigns');" style="padding:6px 14px;font-size:0.8rem;">
@@ -14581,9 +14631,14 @@ async function loadOperatorQueue() {
       return;
     }
 
+    if (operatorQueueCampaigns.length === 1) {
+      selectedOperatorCampaignIds.add(operatorQueueCampaigns[0].id);
+    }
+
+    updateOperatorActionButtons();
     renderOperatorQueueRows();
   } catch (err) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:30px;color:#ef4444;">Failed to load queue: ${escapeHtml(err.message)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:30px;color:#ef4444;">Failed to load queue: ${escapeHtml(err.message)}</td></tr>`;
     showToast('error', 'Queue Error', err.message);
   }
 }
@@ -14593,9 +14648,18 @@ function updateOperatorActionButtons() {
   const selCountEl = document.getElementById('operator-selected-count');
   if (selCountEl) selCountEl.textContent = count;
 
-  if (btnOperatorDownloadSelected) btnOperatorDownloadSelected.disabled = (count === 0);
-  if (btnOperatorBulkApprove) btnOperatorBulkApprove.disabled = (count === 0);
-  if (btnOperatorBulkComplete) btnOperatorBulkComplete.disabled = (count === 0);
+  if (btnOperatorDownloadSelected) {
+    btnOperatorDownloadSelected.disabled = false;
+    btnOperatorDownloadSelected.style.opacity = (count === 0) ? '0.75' : '1';
+  }
+  if (btnOperatorBulkApprove) {
+    btnOperatorBulkApprove.disabled = false;
+    btnOperatorBulkApprove.style.opacity = (count === 0) ? '0.75' : '1';
+  }
+  if (btnOperatorBulkComplete) {
+    btnOperatorBulkComplete.disabled = false;
+    btnOperatorBulkComplete.style.opacity = (count === 0) ? '0.75' : '1';
+  }
 }
 
 if (operatorCheckAll) {
@@ -14605,10 +14669,13 @@ if (operatorCheckAll) {
     checkboxes.forEach(cb => {
       cb.checked = isChecked;
       const id = parseInt(cb.value, 10);
+      const row = cb.closest('tr');
       if (isChecked) {
         selectedOperatorCampaignIds.add(id);
+        if (row) row.style.background = '#f0fdf4';
       } else {
         selectedOperatorCampaignIds.delete(id);
+        if (row) row.style.background = '';
       }
     });
     updateOperatorActionButtons();
@@ -14637,8 +14704,14 @@ if (btnOperatorDownloadAllZip) {
 if (btnOperatorDownloadSelected) {
   btnOperatorDownloadSelected.addEventListener('click', () => {
     if (selectedOperatorCampaignIds.size === 0) {
-      showToast('warning', 'No Campaign Selected', 'Please check at least one campaign from the queue table.');
-      return;
+      if (operatorQueueCampaigns.length === 1) {
+        selectedOperatorCampaignIds.add(operatorQueueCampaigns[0].id);
+        updateOperatorActionButtons();
+        renderOperatorQueueRows();
+      } else {
+        showToast('warning', 'No Campaign Selected', 'Please check at least one campaign from the queue table.');
+        return;
+      }
     }
     triggerBulkExportDownload(Array.from(selectedOperatorCampaignIds));
   });
@@ -14654,21 +14727,44 @@ const btnModalSubmitBulk = document.getElementById('btn-modal-submit-bulk');
 
 function openBulkConfirmModal(status) {
   if (selectedOperatorCampaignIds.size === 0) {
-    showToast('warning', 'No Campaign Selected', 'Please check at least one campaign from the queue table.');
-    return;
+    const visibleCampaigns = operatorQueueCampaigns.filter(c => {
+      if (currentOperatorFilter === 'all') return true;
+      if (currentOperatorFilter === 'pending') return c.status === 'Submitted' || c.status === 'Approved';
+      if (currentOperatorFilter === 'Completed') return c.status === 'Completed' || c.status === 'Report Updated';
+      return c.status === currentOperatorFilter;
+    });
+
+    if (visibleCampaigns.length === 1) {
+      selectedOperatorCampaignIds.add(visibleCampaigns[0].id);
+      updateOperatorActionButtons();
+      renderOperatorQueueRows();
+    } else {
+      showToast('info', 'No Campaign Selected', 'Please check the checkbox for the campaign(s) you want to update, or click the button directly in the row.');
+      return;
+    }
   }
   if (!modalBulkConfirm) return;
 
   if (status === 'Approved') {
     const nonSubmitted = operatorQueueCampaigns.filter(c => selectedOperatorCampaignIds.has(c.id) && c.status !== 'Submitted');
     if (nonSubmitted.length > 0) {
-      showToast('warning', 'Selection Mismatch', `${nonSubmitted.length} selected campaign(s) are already Approved. Switch filter to "Submitted" tab to batch-approve.`);
+      const alreadyApproved = nonSubmitted.filter(c => c.status === 'Approved');
+      if (alreadyApproved.length > 0) {
+        showToast('info', 'Already Approved', 'Selected campaign is already Approved! Click "Mark as Completed" to dispatch.');
+      } else {
+        showToast('warning', 'Selection Mismatch', `${nonSubmitted.length} selected campaign(s) are already Approved or Completed.`);
+      }
       return;
     }
   } else if (status === 'Completed') {
     const nonApproved = operatorQueueCampaigns.filter(c => selectedOperatorCampaignIds.has(c.id) && c.status !== 'Approved');
     if (nonApproved.length > 0) {
-      showToast('warning', 'Selection Mismatch', `${nonApproved.length} selected campaign(s) are still Submitted and not yet Approved. Only Approved campaigns can be marked Completed.`);
+      const pendingApproval = nonApproved.filter(c => c.status === 'Submitted');
+      if (pendingApproval.length > 0) {
+        showToast('warning', 'Approve First', `${pendingApproval.length} campaign(s) are still Submitted. Please Approve them first before marking Completed.`);
+      } else {
+        showToast('warning', 'Selection Mismatch', `${nonApproved.length} selected campaign(s) are not in 'Approved' status.`);
+      }
       return;
     }
   }
