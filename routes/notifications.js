@@ -20,11 +20,14 @@ router.get('/alerts', authenticate, requireRoles('admin', 'reseller'), async (re
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);
     const unreadOnly = req.query.unread_only === 'true';
 
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+
     let listSql = '';
     let countSql = '';
     let params = [];
 
-    if (req.user.role === 'admin') {
+    if (effectiveRole === 'admin') {
       params = [limit];
       listSql = `
         SELECT a.*, c.title as current_campaign_title, c.status as current_status
@@ -37,7 +40,7 @@ router.get('/alerts', authenticate, requireRoles('admin', 'reseller'), async (re
       countSql = `SELECT COUNT(*) as unread_count FROM admin_campaign_alerts WHERE is_read = FALSE`;
     } else {
       // Reseller
-      params = [req.user.id, limit];
+      params = [effectiveUserId, limit];
       listSql = `
         SELECT a.*, c.title as current_campaign_title, c.status as current_status
         FROM admin_campaign_alerts a
@@ -56,7 +59,7 @@ router.get('/alerts', authenticate, requireRoles('admin', 'reseller'), async (re
 
     const [listRes, countRes] = await Promise.all([
       query(listSql, params),
-      req.user.role === 'admin' ? query(countSql) : query(countSql, [req.user.id])
+      effectiveRole === 'admin' ? query(countSql) : query(countSql, [effectiveUserId])
     ]);
 
     const unreadCount = parseInt(countRes.rows[0]?.unread_count || 0, 10);
@@ -80,12 +83,15 @@ router.post('/alerts/:id/read', authenticate, requireRoles('admin', 'reseller'),
     const alertId = parseInt(req.params.id, 10);
     if (!alertId) return res.status(400).json({ error: 'Invalid alert ID' });
 
-    if (req.user.role === 'admin') {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+
+    if (effectiveRole === 'admin') {
       await query(`UPDATE admin_campaign_alerts SET is_read = TRUE WHERE id = $1`, [alertId]);
     } else {
       await query(
         `UPDATE admin_campaign_alerts SET is_read = TRUE WHERE id = $1 AND (reseller_id = $2 OR user_id = $2)`,
-        [alertId, req.user.id]
+        [alertId, effectiveUserId]
       );
     }
 
@@ -102,12 +108,15 @@ router.post('/alerts/:id/read', authenticate, requireRoles('admin', 'reseller'),
  */
 router.post('/alerts/read-all', authenticate, requireRoles('admin', 'reseller'), async (req, res) => {
   try {
-    if (req.user.role === 'admin') {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+
+    if (effectiveRole === 'admin') {
       await query(`UPDATE admin_campaign_alerts SET is_read = TRUE WHERE is_read = FALSE`);
     } else {
       await query(
         `UPDATE admin_campaign_alerts SET is_read = TRUE WHERE (reseller_id = $1 OR user_id = $1) AND is_read = FALSE`,
-        [req.user.id]
+        [effectiveUserId]
       );
     }
 

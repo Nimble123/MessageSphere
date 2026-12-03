@@ -495,7 +495,7 @@ test('Backend Logic & Route Guard Verification Suite', async (t) => {
   });
 
   await t.test('White-Label DNS Status Transitions strictly persist Verified on resolution', () => {
-    function computeDnsStatus(resolvedAddresses, targetCname) {
+    function computeDnsStatus(resolvedAddresses, _targetCname) {
       if (!resolvedAddresses || resolvedAddresses.length === 0) {
         return { status: 'Failed', verified: false };
       }
@@ -1471,6 +1471,39 @@ test('Backend Logic & Route Guard Verification Suite', async (t) => {
     assert.ok(
       storageSrc.includes("path.join(ROOT_UPLOADS_DIR, 'favicons', filename)"),
       'retrieveStoredFile must search favicons subdirectory'
+    );
+  });
+
+  await t.test('UI Modal Helper, Link Bot Filter, Template Update Persistence & Effective RBAC Consistency', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const appSrc = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+    const templatesSrc = fs.readFileSync(path.join(__dirname, '../routes/templates.js'), 'utf8');
+    const linksRouteSrc = fs.readFileSync(path.join(__dirname, '../routes/links.js'), 'utf8');
+    const schedulerSrc = fs.readFileSync(path.join(__dirname, '../services/scheduler.js'), 'utf8');
+    const { isBotUserAgent } = require('../services/links');
+
+    assert.ok(appSrc.includes('window.closeModal = function(modalId)'), 'public/app.js must define window.closeModal');
+    assert.ok(
+      templatesSrc.includes('for (const f of req.files)'),
+      'PUT /api/templates/:id must persist newly uploaded template attachments to PostgreSQL'
+    );
+    assert.ok(
+      linksRouteSrc.includes('req.user.effective_user_id'),
+      'routes/links.js must scope links to effective_user_id for team members'
+    );
+    assert.ok(
+      schedulerSrc.includes('DELETE FROM stored_files'),
+      'scheduler retention purge must prune unreferenced expired stored_files rows'
+    );
+
+    // Bot vs real WhatsApp in-app browser User-Agent checks
+    assert.strictEqual(isBotUserAgent('WhatsApp/2.23.20.0 A'), true, 'WhatsApp link preview scraper should be filtered');
+    assert.strictEqual(isBotUserAgent('facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'), true, 'Facebook crawler should be filtered');
+    assert.strictEqual(
+      isBotUserAgent('Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36 WhatsApp/2.23.18.79'),
+      false,
+      'Human user opening link inside WhatsApp In-App Browser must NOT be filtered as a bot'
     );
   });
 });

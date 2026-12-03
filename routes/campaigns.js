@@ -67,8 +67,7 @@ const repliesUpload = multer({
   }
 });
 
-function parseRepliesRows(filePath, originalname) {
-  const ext = path.extname(originalname).toLowerCase();
+function parseRepliesRows(filePath, _originalname) {
   let rawRows = [];
 
   try {
@@ -883,10 +882,13 @@ router.post('/', authenticate, uploadFields, async (req, res) => {
 // GET /api/campaigns/reminders/active - Active admin/reseller scheduled reminders
 router.get('/reminders/active', authenticate, requireRoles('admin', 'reseller'), async (req, res) => {
   try {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
     let sql = '';
-    let params = [req.user.id];
+    let params = [];
 
-    if (req.user.role === 'admin') {
+    if (effectiveRole === 'admin') {
+      params = [req.user.id];
       sql = `
         SELECT r.*, c.title as campaign_title, c.status as campaign_status, c.total_numbers, u.email as owner_email
         FROM admin_reminders r
@@ -898,13 +900,14 @@ router.get('/reminders/active', authenticate, requireRoles('admin', 'reseller'),
         LIMIT 50
       `;
     } else {
+      params = [req.user.id, effectiveUserId];
       sql = `
         SELECT r.*, c.title as campaign_title, c.status as campaign_status, c.total_numbers, u.email as owner_email
         FROM admin_reminders r
         JOIN campaigns c ON r.campaign_id = c.id
         JOIN users u ON c.user_id = u.id
         WHERE r.is_read = FALSE 
-          AND (c.user_id = $1 OR u.reseller_id = $1)
+          AND (c.user_id = $2 OR u.reseller_id = $2)
           AND r.id NOT IN (SELECT reminder_id FROM reminder_dismissals WHERE user_id = $1)
         ORDER BY r.scheduled_for ASC
         LIMIT 50
@@ -924,14 +927,16 @@ router.post('/reminders/:id/dismiss', authenticate, requireRoles('admin', 'resel
   const reminderId = parseInt(req.params.id, 10);
   if (isNaN(reminderId)) return res.status(400).json({ error: 'Invalid reminder ID' });
   try {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
     // Ownership check: Verify user has permission to see this reminder's campaign
-    const checkSql = req.user.role === 'admin'
+    const checkSql = effectiveRole === 'admin'
       ? `SELECT r.id FROM admin_reminders r WHERE r.id = $1`
       : `SELECT r.id FROM admin_reminders r 
          JOIN campaigns c ON r.campaign_id = c.id 
          JOIN users u ON c.user_id = u.id 
          WHERE r.id = $1 AND (c.user_id = $2 OR u.reseller_id = $2)`;
-    const checkParams = req.user.role === 'admin' ? [reminderId] : [reminderId, req.user.id];
+    const checkParams = effectiveRole === 'admin' ? [reminderId] : [reminderId, effectiveUserId];
     const checkRes = await query(checkSql, checkParams);
 
     if (checkRes.rows.length === 0) {
@@ -955,7 +960,9 @@ router.post('/reminders/:id/dismiss', authenticate, requireRoles('admin', 'resel
 // POST /api/campaigns/reminders/dismiss-all - Dismiss all active reminders per-user
 router.post('/reminders/dismiss-all', authenticate, requireRoles('admin', 'reseller'), async (req, res) => {
   try {
-    if (req.user.role === 'admin') {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+    if (effectiveRole === 'admin') {
       await query(`
         INSERT INTO reminder_dismissals (reminder_id, user_id)
         SELECT r.id, $1 FROM admin_reminders r
@@ -968,9 +975,9 @@ router.post('/reminders/dismiss-all', authenticate, requireRoles('admin', 'resel
         SELECT r.id, $1 FROM admin_reminders r
         JOIN campaigns c ON r.campaign_id = c.id
         JOIN users u ON c.user_id = u.id
-        WHERE r.is_read = FALSE AND (c.user_id = $1 OR u.reseller_id = $1)
+        WHERE r.is_read = FALSE AND (c.user_id = $2 OR u.reseller_id = $2)
         ON CONFLICT (reminder_id, user_id) DO NOTHING
-      `, [req.user.id]);
+      `, [req.user.id, effectiveUserId]);
     }
     return res.json({ success: true });
   } catch (err) {
@@ -1022,7 +1029,10 @@ router.get('/', authenticate, async (req, res) => {
       ) ae ON true
     `;
 
-    if (req.user.role === 'admin') {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const targetUserId = req.user.effective_user_id || req.user.id;
+
+    if (effectiveRole === 'admin') {
       listSql = `
         SELECT ${listColumns}
         FROM campaigns c
@@ -1032,7 +1042,7 @@ router.get('/', authenticate, async (req, res) => {
         ORDER BY c.created_at DESC
         ${paginationClause}
       `;
-    } else if (req.user.role === 'reseller') {
+    } else if (effectiveRole === 'reseller') {
       listSql = `
         SELECT ${listColumns}
         FROM campaigns c
@@ -1042,9 +1052,8 @@ router.get('/', authenticate, async (req, res) => {
         ORDER BY c.created_at DESC
         ${paginationClause}
       `;
-      params = [req.user.id];
+      params = [targetUserId];
     } else {
-      const targetUserId = req.user.effective_user_id || req.user.id;
       listSql = `
         SELECT ${listColumns}
         FROM campaigns c
@@ -1157,7 +1166,10 @@ router.get('/files/:filename', authenticate, async (req, res) => {
       });
     }
 
-    let hasAccess = req.user.role === 'admin';
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+    const effectiveResellerId = req.user.effective_reseller_id || req.user.reseller_id;
+    let hasAccess = effectiveRole === 'admin';
 
     if (!hasAccess) {
       // Cross-tenant security: check original creator/uploader (earliest record)
@@ -1197,9 +1209,9 @@ router.get('/files/:filename', authenticate, async (req, res) => {
 
       if (ownerUserId) {
         if (
-          ownerUserId === req.user.id ||
-          (req.user.role === 'reseller' && ownerResellerId === req.user.id) ||
-          (req.user.role === 'user' && req.user.reseller_id === ownerUserId)
+          ownerUserId === effectiveUserId ||
+          (effectiveRole === 'reseller' && ownerResellerId === effectiveUserId) ||
+          (effectiveRole === 'user' && effectiveResellerId === ownerUserId)
         ) {
           hasAccess = true;
         }
@@ -1341,11 +1353,12 @@ router.patch('/:id/status', authenticate, requireRoles('admin', 'reseller'), asy
   const campaignId = parseInt(req.params.id, 10);
   const { status, reason, external_reference: externalReference } = req.body;
 
+  const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
   const validStatuses = ['Approved', 'Rejected', 'Completed'];
   if (!validStatuses.includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
-  if (status === 'Completed' && req.user.role !== 'admin') {
+  if (status === 'Completed' && effectiveRole !== 'admin') {
     return res.status(403).json({ error: 'Permission denied: Only Super Admin can mark campaigns as Completed upon carrier dispatch' });
   }
   if (!reason || !String(reason).trim()) {
@@ -2051,7 +2064,6 @@ router.post('/:id/replies-report', authenticate, requireRoles('admin'), repliesU
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Campaign not found' });
     }
-    const campaign = campResult.rows[0];
 
     const parsed = parseRepliesRows(repliesFile.path, repliesFile.originalname);
     if (parsed.length === 0) {

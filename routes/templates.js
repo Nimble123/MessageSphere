@@ -509,18 +509,22 @@ router.get('/:id', authenticate, async (req, res) => {
     let sql = 'SELECT t.*, u.email as owner_email, u.role as owner_role FROM templates t JOIN users u ON t.user_id = u.id WHERE t.id = $1';
     let params = [templateId];
 
-    if (req.user.role !== 'admin') {
-      if (req.user.role === 'reseller') {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+
+    if (effectiveRole !== 'admin') {
+      if (effectiveRole === 'reseller') {
         sql += ' AND (t.user_id = $2 OR t.user_id IN (SELECT id FROM users WHERE reseller_id = $2) OR t.user_id IN (SELECT id FROM users WHERE role = \'admin\'))';
-        params.push(req.user.id);
+        params.push(effectiveUserId);
       } else {
         sql += ' AND (t.user_id = $2 OR t.user_id IN (SELECT id FROM users WHERE role = \'admin\'))';
-        params.push(req.user.id);
+        params.push(effectiveUserId);
       }
     }
 
     const result = await query(sql, params);
     if (!result.rows[0]) return res.status(404).json({ error: 'Template not found or unauthorized' });
+
     return res.json(result.rows[0]);
   } catch (err) {
     console.error('Get template error:', err);
@@ -699,6 +703,12 @@ router.put('/:id', authenticate, upload.any(), async (req, res) => {
       metrics.parts_count,
       templateId
     ]);
+
+    if (Array.isArray(req.files) && req.files.length > 0) {
+      for (const f of req.files) {
+        persistUploadedFile(f).catch(() => {});
+      }
+    }
 
     return res.json(result.rows[0]);
   } catch (err) {

@@ -84,6 +84,11 @@ function showToast(type, title, message) {
   }, 4000);
 }
 
+window.closeModal = function(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.style.display = 'none';
+};
+
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
@@ -16973,8 +16978,8 @@ window.loadCreditPlans = async function() {
   const scopeStrip = document.getElementById('plans-scope-strip');
   const scopeButtons = document.getElementById('plans-scope-buttons');
 
-  const isAdmin = currentUser.role === 'admin';
-  const isReseller = currentUser.role === 'reseller';
+  const isAdmin = currentUser?.role === 'admin';
+  const isReseller = currentUser?.role === 'reseller';
 
   if (btnCreate) {
     btnCreate.style.display = (isAdmin || isReseller) ? 'inline-flex' : 'none';

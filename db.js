@@ -535,6 +535,7 @@ async function initDB() {
     await client.query(`CREATE INDEX IF NOT EXISTS idx_users_role_reseller ON users(role, reseller_id, created_at DESC);`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_blacklist_user_created ON blacklist(user_id, created_at DESC);`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_blacklist_phone ON blacklist(phone_number);`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_blacklist_phone_last10 ON blacklist((RIGHT(phone_number, 10)));`);
 
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS assigned_agent_id INTEGER REFERENCES users(id) ON DELETE SET NULL;`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_users_assigned_agent ON users(assigned_agent_id);`);

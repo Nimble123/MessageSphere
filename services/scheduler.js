@@ -122,68 +122,89 @@ async function runDataRetentionPurge() {
       purgedCounts.campaign_data = res.rowCount || 0;
     }
 
-    // 3. Purge Uploaded Assets unreferenced or older than retention policy
+    // 3. Purge Uploaded Assets unreferenced or older than retention policy (both disk & stored_files DB)
     if (settings.uploaded_assets && settings.uploaded_assets > 0) {
       const uploadDir = ROOT_UPLOADS_DIR;
-      if (fs.existsSync(uploadDir)) {
-        const cutoffTime = Date.now() - (settings.uploaded_assets * 24 * 60 * 60 * 1000);
-        const files = fs.readdirSync(uploadDir);
-
-        // Bulk collect all referenced file basenames in single queries instead of O(N_files * N_tables) LIKE full-scans
-        const referencedFiles = new Set();
-        try {
-          const campRes = await query(`
-            SELECT attachments::text as att, attachment_url as url 
-            FROM campaigns 
-            WHERE attachments IS NOT NULL OR attachment_url IS NOT NULL
-          `);
-          for (const row of campRes.rows) {
-            if (row.att) {
-              const matches = row.att.match(/[a-zA-Z0-9_\-\.]+\.[a-zA-Z0-9]{2,5}/g);
-              if (matches) matches.forEach(m => referencedFiles.add(path.basename(m)));
-            }
-            if (row.url) referencedFiles.add(path.basename(row.url));
+      const referencedFiles = new Set();
+      let refQueryOk = false;
+      try {
+        const campRes = await query(`
+          SELECT attachments::text as att, attachment_url as url 
+          FROM campaigns 
+          WHERE attachments IS NOT NULL OR attachment_url IS NOT NULL
+        `);
+        for (const row of campRes.rows) {
+          if (row.att) {
+            const matches = row.att.match(/[a-zA-Z0-9_\-.]+\.[a-zA-Z0-9]{2,5}/g);
+            if (matches) matches.forEach(m => referencedFiles.add(path.basename(m)));
           }
-
-          const tplRes = await query(`
-            SELECT attachments::text as att, attachment_url as url 
-            FROM templates 
-            WHERE attachments IS NOT NULL OR attachment_url IS NOT NULL
-          `);
-          for (const row of tplRes.rows) {
-            if (row.att) {
-              const matches = row.att.match(/[a-zA-Z0-9_\-\.]+\.[a-zA-Z0-9]{2,5}/g);
-              if (matches) matches.forEach(m => referencedFiles.add(path.basename(m)));
-            }
-            if (row.url) referencedFiles.add(path.basename(row.url));
-          }
-
-          const profileRes = await query(`
-            SELECT logo_url, favicon_url FROM reseller_profiles 
-            WHERE logo_url IS NOT NULL OR favicon_url IS NOT NULL
-          `);
-          for (const row of profileRes.rows) {
-            if (row.logo_url) referencedFiles.add(path.basename(row.logo_url));
-            if (row.favicon_url) referencedFiles.add(path.basename(row.favicon_url));
-          }
-        } catch (dbErr) {
-          console.warn('[RETENTION PURGE] Warning: Failed to query referenced assets, aborting file purge safely:', dbErr.message);
+          if (row.url) referencedFiles.add(path.basename(row.url));
         }
 
-        for (const file of files) {
-          if (file.startsWith('.') || file === '.gitkeep') continue;
-          const filePath = path.join(uploadDir, file);
-          try {
-            const stat = fs.statSync(filePath);
-            if (stat.isFile() && stat.mtimeMs < cutoffTime) {
-              if (!referencedFiles.has(file)) {
-                fs.unlinkSync(filePath);
-                purgedCounts.uploaded_assets++;
-              }
-            }
-          } catch (fileErr) {
-            console.warn(`[RETENTION PURGE] Warning: Could not purge file ${file}:`, fileErr.message);
+        const tplRes = await query(`
+          SELECT attachments::text as att, attachment_url as url 
+          FROM templates 
+          WHERE attachments IS NOT NULL OR attachment_url IS NOT NULL
+        `);
+        for (const row of tplRes.rows) {
+          if (row.att) {
+            const matches = row.att.match(/[a-zA-Z0-9_\-.]+\.[a-zA-Z0-9]{2,5}/g);
+            if (matches) matches.forEach(m => referencedFiles.add(path.basename(m)));
           }
+          if (row.url) referencedFiles.add(path.basename(row.url));
+        }
+
+        const profileRes = await query(`
+          SELECT logo_url, favicon_url FROM reseller_profiles 
+          WHERE logo_url IS NOT NULL OR favicon_url IS NOT NULL
+        `);
+        for (const row of profileRes.rows) {
+          if (row.logo_url) referencedFiles.add(path.basename(row.logo_url));
+          if (row.favicon_url) referencedFiles.add(path.basename(row.favicon_url));
+        }
+        refQueryOk = true;
+      } catch (dbErr) {
+        console.warn('[RETENTION PURGE] Warning: Failed to query referenced assets, aborting file purge safely:', dbErr.message);
+      }
+
+      if (refQueryOk) {
+        if (fs.existsSync(uploadDir)) {
+          const cutoffTime = Date.now() - (settings.uploaded_assets * 24 * 60 * 60 * 1000);
+          const files = fs.readdirSync(uploadDir);
+          for (const file of files) {
+            if (file.startsWith('.') || file === '.gitkeep') continue;
+            const filePath = path.join(uploadDir, file);
+            try {
+              const stat = fs.statSync(filePath);
+              if (stat.isFile() && stat.mtimeMs < cutoffTime) {
+                if (!referencedFiles.has(file)) {
+                  fs.unlinkSync(filePath);
+                  purgedCounts.uploaded_assets++;
+                }
+              }
+            } catch (fileErr) {
+              console.warn(`[RETENTION PURGE] Warning: Could not purge file ${file}:`, fileErr.message);
+            }
+          }
+        }
+
+        try {
+          const refArr = Array.from(referencedFiles);
+          const dbPurgeRes = refArr.length > 0
+            ? await query(
+                `DELETE FROM stored_files
+                 WHERE created_at < NOW() - ($1 || ' days')::interval
+                   AND filename != ALL($2::varchar[])`,
+                [settings.uploaded_assets, refArr]
+              )
+            : await query(
+                `DELETE FROM stored_files
+                 WHERE created_at < NOW() - ($1 || ' days')::interval`,
+                [settings.uploaded_assets]
+              );
+          purgedCounts.uploaded_assets += dbPurgeRes.rowCount || 0;
+        } catch (dbFileErr) {
+          console.warn('[RETENTION PURGE] Warning: Failed to purge expired stored_files rows:', dbFileErr.message);
         }
       }
     }

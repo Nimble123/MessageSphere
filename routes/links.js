@@ -102,27 +102,30 @@ router.get('/', authenticate, async (req, res) => {
     let whereClause = '';
     let params = [];
 
-    if (req.user.role === 'admin') {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+
+    if (effectiveRole === 'admin') {
       if (search) {
         whereClause = `WHERE (l.title ILIKE $1 OR l.short_code ILIKE $1 OR l.original_url ILIKE $1)`;
         params.push(`%${search}%`);
       }
-    } else if (req.user.role === 'reseller') {
+    } else if (effectiveRole === 'reseller') {
       if (search) {
         whereClause = `WHERE (l.user_id = $1 OR u.reseller_id = $1) AND (l.title ILIKE $2 OR l.short_code ILIKE $2 OR l.original_url ILIKE $2)`;
-        params.push(req.user.id, `%${search}%`);
+        params.push(effectiveUserId, `%${search}%`);
       } else {
         whereClause = `WHERE (l.user_id = $1 OR u.reseller_id = $1)`;
-        params.push(req.user.id);
+        params.push(effectiveUserId);
       }
     } else {
       // Regular user
       if (search) {
         whereClause = `WHERE l.user_id = $1 AND (l.title ILIKE $2 OR l.short_code ILIKE $2 OR l.original_url ILIKE $2)`;
-        params.push(req.user.id, `%${search}%`);
+        params.push(effectiveUserId, `%${search}%`);
       } else {
         whereClause = `WHERE l.user_id = $1`;
-        params.push(req.user.id);
+        params.push(effectiveUserId);
       }
     }
 
@@ -219,11 +222,12 @@ router.post('/', authenticate, async (req, res) => {
       }
     }
 
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
     const insertRes = await query(
       `INSERT INTO short_links (user_id, title, original_url, short_code, custom_alias)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [req.user.id, linkTitle, original_url.trim(), finalCode, custom_alias ? String(custom_alias).trim() : null]
+      [effectiveUserId, linkTitle, original_url.trim(), finalCode, custom_alias ? String(custom_alias).trim() : null]
     );
 
     const created = insertRes.rows[0];
@@ -263,13 +267,16 @@ router.get('/:id/analytics', authenticate, async (req, res) => {
 
     const link = linkRes.rows[0];
 
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+
     // Ownership & permission guard
-    if (req.user.role !== 'admin') {
-      if (req.user.role === 'reseller') {
-        if (link.user_id !== req.user.id && link.reseller_id !== req.user.id) {
+    if (effectiveRole !== 'admin') {
+      if (effectiveRole === 'reseller') {
+        if (link.user_id !== effectiveUserId && link.reseller_id !== effectiveUserId) {
           return res.status(403).json({ error: 'Access denied' });
         }
-      } else if (link.user_id !== req.user.id) {
+      } else if (link.user_id !== effectiveUserId) {
         return res.status(403).json({ error: 'Access denied' });
       }
     }
@@ -374,12 +381,15 @@ router.get('/:id/export', authenticate, async (req, res) => {
     if (linkRes.rows.length === 0) return res.status(404).send('Link not found');
     const link = linkRes.rows[0];
 
-    if (req.user.role !== 'admin') {
-      if (req.user.role === 'reseller') {
-        if (link.user_id !== req.user.id && link.reseller_id !== req.user.id) {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+
+    if (effectiveRole !== 'admin') {
+      if (effectiveRole === 'reseller') {
+        if (link.user_id !== effectiveUserId && link.reseller_id !== effectiveUserId) {
           return res.status(403).send('Access denied');
         }
-      } else if (link.user_id !== req.user.id) {
+      } else if (link.user_id !== effectiveUserId) {
         return res.status(403).send('Access denied');
       }
     }
@@ -420,12 +430,14 @@ router.get('/:id/export', authenticate, async (req, res) => {
 router.patch('/:id/toggle', authenticate, async (req, res) => {
   try {
     const linkId = parseInt(req.params.id, 10);
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
     const updateRes = await query(
       `UPDATE short_links 
        SET is_active = NOT is_active, updated_at = CURRENT_TIMESTAMP
        WHERE id = $1 AND (user_id = $2 OR $3 = 'admin')
        RETURNING is_active`,
-      [linkId, req.user.id, req.user.role]
+      [linkId, effectiveUserId, effectiveRole]
     );
 
     if (updateRes.rows.length === 0) {
@@ -450,9 +462,11 @@ router.patch('/:id/toggle', authenticate, async (req, res) => {
 router.delete('/:id', authenticate, async (req, res) => {
   try {
     const linkId = parseInt(req.params.id, 10);
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
     const delRes = await query(
       `DELETE FROM short_links WHERE id = $1 AND (user_id = $2 OR $3 = 'admin')`,
-      [linkId, req.user.id, req.user.role]
+      [linkId, effectiveUserId, effectiveRole]
     );
 
     if (delRes.rowCount === 0) {

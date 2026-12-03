@@ -83,10 +83,34 @@ function parseUserAgent(uaString) {
 }
 
 /**
+ * Detects automated link-preview scrapers and web crawlers so they do not inflate human CTR metrics.
+ * Note: Real users inside WhatsApp In-App Browser include "Mozilla/" along with "WhatsApp/".
+ */
+function isBotUserAgent(uaString) {
+  if (!uaString || typeof uaString !== 'string') return false;
+  const ua = uaString.trim().toLowerCase();
+  if (!ua) return false;
+
+  if (/facebookexternalhit|facebot|telegrambot|twitterbot|linkedinbot|slackbot|discordbot|googlebot|bingbot|yandexbot|baiduspider|duckduckbot|applebot|semrushbot|ahrefsbot|crawler|spider|curl\/|wget\/|python-requests|axios\/|node-fetch|headless/i.test(ua)) {
+    return true;
+  }
+
+  // WhatsApp link preview generator runs as "WhatsApp/2.xx" without a Mozilla browser token
+  if (ua.startsWith('whatsapp/') && !ua.includes('mozilla/')) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Records an incoming click event asynchronously without blocking the redirect
  */
 async function recordLinkClick({ linkId, ip, phoneNumber, userAgent, referrer }) {
   try {
+    if (isBotUserAgent(userAgent)) {
+      return;
+    }
     const { deviceType, os, browser } = parseUserAgent(userAgent);
     const cleanPhone = phoneNumber ? String(phoneNumber).replace(/[^0-9]/g, '').slice(-12) : null;
     const cleanIp = ip ? String(ip).slice(0, 64) : null;
@@ -139,5 +163,6 @@ module.exports = {
   isValidDestinationUrl,
   generateRandomCode,
   parseUserAgent,
+  isBotUserAgent,
   recordLinkClick
 };

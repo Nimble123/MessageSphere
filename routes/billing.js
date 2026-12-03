@@ -371,15 +371,18 @@ const approveHandler = async (req, res) => {
       return res.status(403).json({ error: 'Permission Denied: Top-up order verification and credit allocation is restricted to Account Administrators.' });
     }
 
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveActorId = req.user.effective_user_id || req.user.id;
+
     // A user cannot approve their own credit request
-    if (item.user_id === req.user.id) {
+    if (item.user_id === req.user.id || item.user_id === effectiveActorId) {
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'Permission denied: You cannot approve your own credit request.' });
     }
 
     // If reseller is approving, the user MUST be under this reseller
-    if (req.user.role === 'reseller') {
-      if (item.reseller_id !== req.user.id) {
+    if (effectiveRole === 'reseller') {
+      if (item.reseller_id !== effectiveActorId) {
         await client.query('ROLLBACK');
         return res.status(403).json({ error: 'Permission denied: Resellers can only approve orders from their own clients' });
       }
@@ -389,7 +392,7 @@ const approveHandler = async (req, res) => {
         `SELECT balance FROM user_credits 
          WHERE user_id = $1 AND credit_type = $2 AND destination = $3 
          FOR UPDATE`,
-        [req.user.id, item.credit_type, item.destination]
+        [effectiveActorId, item.credit_type, item.destination]
       );
 
       const resellerBal = resellerCredit.rows.length > 0 ? parseInt(resellerCredit.rows[0].balance, 10) : 0;
@@ -405,7 +408,7 @@ const approveHandler = async (req, res) => {
         `UPDATE user_credits 
          SET balance = balance - $1 
          WHERE user_id = $2 AND credit_type = $3 AND destination = $4`,
-        [item.credits_requested, req.user.id, item.credit_type, item.destination]
+        [item.credits_requested, effectiveActorId, item.credit_type, item.destination]
       );
     }
 
@@ -418,7 +421,7 @@ const approveHandler = async (req, res) => {
     `, [item.user_id, item.credit_type, item.destination, item.credits_requested]);
 
     // Record in ledger
-    const ledgerReason = req.user.role === 'reseller'
+    const ledgerReason = effectiveRole === 'reseller'
       ? `Top-up Order #${item.id} approved by Reseller (UTR: ${item.utr_number || 'N/A'})`
       : `Top-up Order #${item.id} approved by Platform Root (UTR: ${item.utr_number || 'N/A'})`;
 
@@ -426,7 +429,7 @@ const approveHandler = async (req, res) => {
       INSERT INTO credit_transactions (from_user_id, to_user_id, credit_type, destination, amount, reason, tax_mode, base_amount, gst_amount, direction)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'credit')
     `, [
-      req.user.id,
+      effectiveActorId,
       item.user_id,
       item.credit_type,
       item.destination,
@@ -438,7 +441,7 @@ const approveHandler = async (req, res) => {
     ]);
 
     // Mark as approved and track approving authority
-    await client.query(`UPDATE credit_requests SET status = 'Approved', issuer_id = $2, issuer_role = $3 WHERE id = $1`, [reqId, req.user.id, req.user.role]);
+    await client.query(`UPDATE credit_requests SET status = 'Approved', issuer_id = $2, issuer_role = $3 WHERE id = $1`, [reqId, effectiveActorId, effectiveRole]);
     await logAudit(client, {
       actorId: req.user.id,
       entityType: 'credit_request',
@@ -448,7 +451,7 @@ const approveHandler = async (req, res) => {
         userId: item.user_id,
         userEmail: item.user_email,
         credits: item.credits_requested,
-        approvedByRole: req.user.role,
+        approvedByRole: effectiveRole,
         reason: reason.slice(0, 1000)
       }
     });
@@ -498,7 +501,9 @@ const rejectHandler = async (req, res) => {
       return res.status(409).json({ error: 'Only pending requests can be rejected' });
     }
 
-    if (req.user.role === 'reseller' && item.reseller_id !== req.user.id) {
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveActorId = req.user.effective_user_id || req.user.id;
+    if (effectiveRole === 'reseller' && item.reseller_id !== effectiveActorId) {
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'Permission denied: Cannot reject requests from other accounts' });
     }
@@ -561,14 +566,17 @@ router.post('/requests/:id/record-payment', authenticate, requireRoles('admin', 
 
     const order = orderRes.rows[0];
 
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveActorId = req.user.effective_user_id || req.user.id;
+
     // Permission check: A user cannot record payment on or settle their own invoice
-    if (order.user_id === req.user.id) {
+    if (order.user_id === req.user.id || order.user_id === effectiveActorId) {
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'Permission denied: You cannot record payment or settle your own invoice.' });
     }
 
     // Permission check: Admin settles directly with Platform direct users and Reseller partner accounts only
-    if (req.user.role === 'admin') {
+    if (effectiveRole === 'admin') {
       const isDownstreamClient = order.reseller_id && order.user_role !== 'reseller';
       if (isDownstreamClient) {
         await client.query('ROLLBACK');
@@ -576,8 +584,8 @@ router.post('/requests/:id/record-payment', authenticate, requireRoles('admin', 
           error: `Permission denied: This invoice is between Reseller (${order.reseller_email || 'partner'}) and their client. Only the managing Reseller can record client settlements.` 
         });
       }
-    } else if (req.user.role === 'reseller') {
-      const isMyClient = order.reseller_id === req.user.id && order.user_id !== req.user.id;
+    } else if (effectiveRole === 'reseller') {
+      const isMyClient = order.reseller_id === effectiveActorId && order.user_id !== effectiveActorId;
       if (!isMyClient) {
         await client.query('ROLLBACK');
         return res.status(403).json({ error: 'Permission denied: Resellers can only record payments for their own assigned clients' });

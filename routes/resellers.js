@@ -112,11 +112,6 @@ function normalizeHttpUrl(string) {
   }
 }
 
-function isValidHttpUrl(string) {
-  if (!string) return true;
-  return Boolean(normalizeHttpUrl(string));
-}
-
 function cleanProfile(body, fallbackName) {
   const brandName = String(body.brand_name || fallbackName || '').trim();
   const portalTitle = String(body.portal_title || '').trim().slice(0, 150);
@@ -1168,7 +1163,9 @@ function calculateResellerMargins(wholesaleRates = {}, allotments = []) {
 // GET /api/resellers/analytics/margins - Comprehensive Profit & Margins Analytics for Resellers
 router.get('/analytics/margins', authenticate, requireRoles('reseller', 'admin'), async (req, res) => {
   try {
-    let targetResellerId = req.user.role === 'reseller' ? req.user.id : parseInt(req.query.reseller_id || req.user.id, 10);
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+    let targetResellerId = effectiveRole === 'reseller' ? effectiveUserId : parseInt(req.query.reseller_id || effectiveUserId, 10);
     if (!targetResellerId || isNaN(targetResellerId)) {
       return res.status(400).json({ error: 'Valid reseller ID is required' });
     }
@@ -1248,7 +1245,9 @@ router.get('/analytics/margins', authenticate, requireRoles('reseller', 'admin')
 // GET /api/resellers/invite-settings - Reseller views their invite code, toggle & rate settings
 router.get('/invite-settings', authenticate, requireRoles('reseller', 'admin'), async (req, res) => {
   try {
-    let targetResellerId = req.user.role === 'reseller' ? req.user.id : parseInt(req.query.reseller_id || req.user.id, 10);
+    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveUserId = req.user.effective_user_id || req.user.id;
+    let targetResellerId = effectiveRole === 'reseller' ? effectiveUserId : parseInt(req.query.reseller_id || effectiveUserId, 10);
     if (!targetResellerId || isNaN(targetResellerId)) {
       return res.status(400).json({ error: 'Valid reseller ID is required' });
     }
@@ -1314,7 +1313,9 @@ router.get('/invite-settings', authenticate, requireRoles('reseller', 'admin'), 
 
 // PUT /api/resellers/invite-settings - Reseller or Admin updates invite code, toggle & default margins
 router.put('/invite-settings', authenticate, requireRoles('reseller', 'admin'), async (req, res) => {
-  let targetResellerId = req.user.role === 'reseller' ? req.user.id : parseInt(req.body.reseller_id || req.user.id, 10);
+  const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+  const effectiveUserId = req.user.effective_user_id || req.user.id;
+  let targetResellerId = effectiveRole === 'reseller' ? effectiveUserId : parseInt(req.body.reseller_id || effectiveUserId, 10);
   if (!targetResellerId || isNaN(targetResellerId)) {
     return res.status(400).json({ error: 'Valid reseller ID is required' });
   }
@@ -1488,7 +1489,7 @@ router.put('/render/config', authenticate, requireRoles('admin'), async (req, re
   }
 });
 
-router.put('/me', authenticate, requireRoles('reseller'), async (req, res) => saveProfile(req, res, req.user.id, req.user.id));
+router.put('/me', authenticate, requireRoles('reseller'), async (req, res) => saveProfile(req, res, req.user.effective_user_id || req.user.id, req.user.id));
 router.put('/:id', authenticate, requireRoles('admin'), async (req, res) => saveProfile(req, res, parseInt(req.params.id, 10), req.user.id));
 
 router.patch('/:id/domain-status', authenticate, requireRoles('admin'), async (req, res) => {
@@ -1510,7 +1511,9 @@ router.patch('/:id/domain-status', authenticate, requireRoles('admin'), async (r
 
 // POST /api/resellers/my-domain/verify - Reseller (or Admin) triggers live DNS verification for their custom domain
 router.post('/my-domain/verify', authenticate, requireRoles('reseller', 'admin'), async (req, res) => {
-  const resellerId = req.user.role === 'reseller' ? req.user.id : parseInt(req.body.reseller_id || req.user.id, 10);
+  const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+  const effectiveUserId = req.user.effective_user_id || req.user.id;
+  const resellerId = effectiveRole === 'reseller' ? effectiveUserId : parseInt(req.body.reseller_id || effectiveUserId, 10);
   try {
     const profileRes = await query('SELECT custom_domain, domain_status FROM reseller_profiles WHERE reseller_id = $1', [resellerId]);
     if (!profileRes.rows.length || !profileRes.rows[0].custom_domain) {
@@ -1679,7 +1682,9 @@ router.post('/:id/verify-dns', authenticate, requireRoles('admin'), async (req, 
 
 // GET /api/resellers/:id/render-status - Live Render SSL & domain certificate status check
 router.get('/:id/render-status', authenticate, requireRoles('reseller', 'admin'), async (req, res) => {
-  const resellerId = req.user.role === 'reseller' ? req.user.id : parseInt(req.params.id, 10);
+  const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+  const effectiveUserId = req.user.effective_user_id || req.user.id;
+  const resellerId = effectiveRole === 'reseller' ? effectiveUserId : parseInt(req.params.id, 10);
   try {
     const profileRes = await query('SELECT custom_domain, domain_status FROM reseller_profiles WHERE reseller_id = $1', [resellerId]);
     if (!profileRes.rows.length || !profileRes.rows[0].custom_domain) {
