@@ -75,15 +75,17 @@ async function persistUploadedFile(file) {
 /**
  * Retrieve a stored file from disk or auto-restore from PostgreSQL binary store.
  */
-async function retrieveStoredFile(filename) {
+async function retrieveStoredFile(filename, subDir = '') {
   if (!filename) return null;
   const candidatePaths = [
+    subDir ? path.join(ROOT_UPLOADS_DIR, subDir, filename) : null,
     path.join(ROOT_UPLOADS_DIR, filename),
     path.join(__dirname, '../uploads', filename),
     path.join(process.cwd(), 'uploads', filename),
     path.join(ROOT_UPLOADS_DIR, 'temp', filename),
-    path.join(ROOT_UPLOADS_DIR, 'logos', filename)
-  ];
+    path.join(ROOT_UPLOADS_DIR, 'logos', filename),
+    path.join(ROOT_UPLOADS_DIR, 'favicons', filename)
+  ].filter(Boolean);
   let diskPath = candidatePaths.find(p => fs.existsSync(p));
 
   if (diskPath) {
@@ -95,7 +97,8 @@ async function retrieveStoredFile(filename) {
     const { query } = require('../db');
     const dbRes = await query('SELECT mimetype, data FROM stored_files WHERE filename = $1 LIMIT 1', [filename]);
     if (dbRes.rows.length > 0 && dbRes.rows[0].data) {
-      const restorePath = path.join(ROOT_UPLOADS_DIR, filename);
+      const restoreDir = subDir ? getUploadsDir(subDir) : ROOT_UPLOADS_DIR;
+      const restorePath = path.join(restoreDir, filename);
       try {
         fs.writeFileSync(restorePath, dbRes.rows[0].data);
         return { path: restorePath, buffer: dbRes.rows[0].data, mimetype: dbRes.rows[0].mimetype };

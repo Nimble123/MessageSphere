@@ -110,7 +110,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     // Check if user is a team member under an organization
     const teamMemberRes = await query(
       `SELECT tm.parent_user_id, tm.role_title, tm.permissions, tm.status as team_status,
-              pu.email as parent_email, pu.role as parent_role
+              pu.email as parent_email, pu.role as parent_role, pu.reseller_id as parent_reseller_id
        FROM team_members tm
        JOIN users pu ON pu.id = tm.parent_user_id
        WHERE tm.user_id = $1`,
@@ -130,6 +130,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       can_manage_team: true
     };
     let effectiveUserId = user.id;
+    let effectiveResellerId = user.role === 'reseller' ? user.id : (user.reseller_id || null);
     let parentEmail = null;
     let parentRole = null;
 
@@ -144,6 +145,9 @@ router.post('/login', loginLimiter, async (req, res) => {
       effectiveUserId = tm.parent_user_id;
       parentEmail = tm.parent_email;
       parentRole = tm.parent_role;
+      effectiveResellerId = tm.parent_role === 'reseller'
+        ? tm.parent_user_id
+        : (tm.parent_reseller_id || user.reseller_id || null);
     }
 
     const credits = await getUserCredits(effectiveUserId);
@@ -155,7 +159,7 @@ router.post('/login', loginLimiter, async (req, res) => {
         email: user.email,
         role: user.role,
         isBlocked: user.is_blocked,
-        resellerId: user.reseller_id,
+        resellerId: effectiveResellerId,
         fullName: user.full_name,
         companyName: user.company_name,
         phone: user.phone,
@@ -548,7 +552,7 @@ router.get('/me', authenticate, async (req, res) => {
       email: req.user.email,
       role: req.user.role,
       isBlocked: req.user.is_blocked,
-      resellerId: req.user.reseller_id,
+      resellerId: req.user.effective_reseller_id || req.user.reseller_id || null,
       fullName: req.user.full_name || profile.full_name,
       companyName: profile.company_name,
       phone: profile.phone,

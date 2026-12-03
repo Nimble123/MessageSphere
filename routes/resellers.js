@@ -15,7 +15,7 @@ const {
   checkRenderDomainStatus,
   triggerRenderDomainVerification
 } = require('../services/renderDomains');
-const { LOGOS_DIR, FAVICONS_DIR } = require('../services/storage');
+const { LOGOS_DIR, FAVICONS_DIR, persistUploadedFile, retrieveStoredFile } = require('../services/storage');
 
 const logosDir = LOGOS_DIR;
 const faviconsDir = FAVICONS_DIR;
@@ -173,19 +173,25 @@ function cleanProfile(body, fallbackName) {
 }
 
 async function resolveResellerId(user) {
+  if (!user) return null;
+  if (user.effective_reseller_id) return user.effective_reseller_id;
+  if (user.is_team_member) {
+    if (user.parent_role === 'reseller') return user.parent_user_id;
+    if (user.parent_reseller_id) return user.parent_reseller_id;
+  }
   return user.role === 'reseller' ? user.id : user.reseller_id;
 }
 
 // GET /api/resellers/logo/:filename - Publicly serve brand logo with cache headers and SVG XSS sandbox
-router.get('/logo/:filename', (req, res) => {
+router.get('/logo/:filename', async (req, res) => {
   try {
     const safeFilename = path.basename(req.params.filename);
     if (!/^[a-zA-Z0-9._-]+$/i.test(safeFilename)) {
       return res.status(400).json({ error: 'Invalid logo filename' });
     }
 
-    const filePath = path.join(logosDir, safeFilename);
-    if (!fs.existsSync(filePath)) {
+    const stored = await retrieveStoredFile(safeFilename, 'logos');
+    if (!stored) {
       return res.status(404).json({ error: 'Logo not found' });
     }
 
@@ -199,7 +205,7 @@ router.get('/logo/:filename', (req, res) => {
       '.gif': 'image/gif'
     };
 
-    res.set('Content-Type', mimeTypes[ext] || 'application/octet-stream');
+    res.set('Content-Type', mimeTypes[ext] || stored.mimetype || 'application/octet-stream');
     res.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
     res.set('X-Content-Type-Options', 'nosniff');
 
@@ -208,7 +214,13 @@ router.get('/logo/:filename', (req, res) => {
       res.set('Content-Disposition', 'inline; filename="logo.svg"');
     }
 
-    return res.sendFile(filePath);
+    if (stored.path && fs.existsSync(stored.path)) {
+      return res.sendFile(stored.path);
+    }
+    if (stored.buffer) {
+      return res.send(stored.buffer);
+    }
+    return res.status(404).json({ error: 'Logo not found' });
   } catch (err) {
     console.error('Serve logo error:', err);
     return res.status(500).json({ error: 'Failed to serve logo' });
@@ -265,6 +277,7 @@ router.post('/logo', authenticate, requireRoles('reseller'), (req, res) => {
         details: { filename: req.file.filename, logoUrl }
       });
       await client.query('COMMIT');
+      await persistUploadedFile(req.file);
 
       return res.json({
         message: 'Logo uploaded and updated successfully!',
@@ -329,6 +342,7 @@ router.post('/:id/logo', authenticate, requireRoles('admin'), (req, res) => {
         details: { filename: req.file.filename, logoUrl }
       });
       await client.query('COMMIT');
+      await persistUploadedFile(req.file);
 
       return res.json({
         message: 'Reseller logo uploaded and updated successfully!',
@@ -374,15 +388,15 @@ router.delete('/:id/logo', authenticate, requireRoles('admin'), async (req, res)
 });
 
 // GET /api/resellers/favicon/:filename - Publicly serve brand favicon with cache headers and SVG safety
-router.get('/favicon/:filename', (req, res) => {
+router.get('/favicon/:filename', async (req, res) => {
   try {
     const safeFilename = path.basename(req.params.filename);
     if (!/^[a-zA-Z0-9._-]+$/i.test(safeFilename)) {
       return res.status(400).json({ error: 'Invalid favicon filename' });
     }
 
-    const filePath = path.join(faviconsDir, safeFilename);
-    if (!fs.existsSync(filePath)) {
+    const stored = await retrieveStoredFile(safeFilename, 'favicons');
+    if (!stored) {
       return res.status(404).json({ error: 'Favicon not found' });
     }
 
@@ -396,7 +410,7 @@ router.get('/favicon/:filename', (req, res) => {
       '.svg': 'image/svg+xml'
     };
 
-    res.set('Content-Type', mimeTypes[ext] || 'image/x-icon');
+    res.set('Content-Type', mimeTypes[ext] || stored.mimetype || 'image/x-icon');
     res.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
     res.set('X-Content-Type-Options', 'nosniff');
 
@@ -405,7 +419,13 @@ router.get('/favicon/:filename', (req, res) => {
       res.set('Content-Disposition', 'inline; filename="favicon.svg"');
     }
 
-    return res.sendFile(filePath);
+    if (stored.path && fs.existsSync(stored.path)) {
+      return res.sendFile(stored.path);
+    }
+    if (stored.buffer) {
+      return res.send(stored.buffer);
+    }
+    return res.status(404).json({ error: 'Favicon not found' });
   } catch (err) {
     console.error('Serve favicon error:', err);
     return res.status(500).json({ error: 'Failed to serve favicon' });
@@ -454,6 +474,7 @@ router.post('/favicon', authenticate, requireRoles('reseller'), (req, res) => {
         details: { filename: req.file.filename, faviconUrl }
       });
       await client.query('COMMIT');
+      await persistUploadedFile(req.file);
 
       return res.json({
         message: 'Favicon uploaded and updated successfully!',
@@ -518,6 +539,7 @@ router.post('/:id/favicon', authenticate, requireRoles('admin'), (req, res) => {
         details: { filename: req.file.filename, faviconUrl }
       });
       await client.query('COMMIT');
+      await persistUploadedFile(req.file);
 
       return res.json({
         message: 'Reseller favicon uploaded and updated successfully!',
@@ -671,7 +693,7 @@ router.get('/me', authenticate, async (req, res) => {
   if (!row.accent_color) {
     row.accent_color = '#4f46e5';
   }
-  if (req.user.role === 'user') {
+  if (req.user.role === 'user' && req.user.parent_role !== 'reseller') {
     delete row.reseller_email;
   }
   return res.json(row);

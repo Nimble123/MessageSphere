@@ -1447,4 +1447,30 @@ test('Backend Logic & Route Guard Verification Suite', async (t) => {
       'GET /api/auth/me must expose impersonatedBy so UI banner always detects active impersonation'
     );
   });
+
+  await t.test('White-Label Favicon Sanitization, Persistent Asset Recovery & Team Branding Guards', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const appSrc = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+    const resellersSrc = fs.readFileSync(path.join(__dirname, '../routes/resellers.js'), 'utf8');
+    const storageSrc = fs.readFileSync(path.join(__dirname, '../services/storage.js'), 'utf8');
+
+    assert.ok(
+      appSrc.includes('\\/api\\/resellers\\/favicon\\/'),
+      'sanitizeUrl must permit /api/resellers/favicon/ so uploaded favicons render in browser tabs and previews'
+    );
+    assert.ok(
+      appSrc.includes('currentUser.resellerId || currentUser.reseller_id'),
+      'Managing Partner support card must resolve camelCase resellerId returned by auth endpoints'
+    );
+    assert.ok(
+      resellersSrc.includes("retrieveStoredFile(safeFilename, 'logos')") &&
+      resellersSrc.includes("retrieveStoredFile(safeFilename, 'favicons')"),
+      'Reseller logo and favicon endpoints must auto-restore from PostgreSQL binary storage across restarts'
+    );
+    assert.ok(
+      storageSrc.includes("path.join(ROOT_UPLOADS_DIR, 'favicons', filename)"),
+      'retrieveStoredFile must search favicons subdirectory'
+    );
+  });
 });

@@ -97,7 +97,7 @@ function escapeHtml(str) {
 function sanitizeUrl(url) {
   if (!url || typeof url !== 'string') return '#';
   const clean = url.trim();
-  if (/^(https?:\/\/|\/api\/resellers\/logo\/|\/api\/campaigns\/files\/|\/uploads\/|data:image\/)/i.test(clean)) {
+  if (/^(https?:\/\/|\/api\/resellers\/logo\/|\/api\/resellers\/favicon\/|\/api\/campaigns\/files\/|\/uploads\/|data:image\/)/i.test(clean)) {
     return escapeHtml(clean);
   }
   return '#';
@@ -1158,7 +1158,9 @@ function updateSettingsView() {
   // Dedicated Managing Partner Card for client users
   const partnerCard = document.getElementById('settings-partner-card');
   if (partnerCard) {
-    if (currentUser.role === 'user' && currentUser.reseller_id) {
+    const resolvedResellerId = currentUser.resellerId || currentUser.reseller_id;
+    const isClientAccount = currentUser.role === 'user' && (!currentUser.isTeamMember || currentUser.parentRole !== 'reseller');
+    if (isClientAccount && resolvedResellerId) {
       apiFetch('/resellers/me').then(partner => {
         if (!partner) {
           partnerCard.style.display = 'none';
@@ -12922,6 +12924,7 @@ function updatePageFavicon(faviconUrl) {
 function applyBrandProfile(profile) {
   if (!profile) return;
   window.activeBrandProfile = profile;
+  window.currentBrandName = profile.brand_name || 'MessageSphere';
 
   // 1. Dynamic Theme Accent Engine (Updates CSS custom variables)
   applyThemeAccent(profile.accent_color || '#4f46e5');
@@ -14057,7 +14060,14 @@ if (btnCopyCname) {
 
 async function loadMyBrandProfile() {
   if (!currentUser || currentUser.role !== 'reseller') return;
-  const profile = await apiFetch('/resellers/me');
+  const [profile, cnameData] = await Promise.all([
+    apiFetch('/resellers/me'),
+    apiFetch('/resellers/cname-target').catch(() => null)
+  ]);
+  const cnameTargetEl = document.getElementById('brand-cname-target-code');
+  if (cnameTargetEl && cnameData?.cname_target) {
+    cnameTargetEl.textContent = cnameData.cname_target;
+  }
   Object.entries(brandFields).forEach(([key, field]) => { if (field) field.value = profile?.[key] || ''; });
   
   if (brandColorPicker && profile?.accent_color) {

@@ -79,13 +79,18 @@ async function authenticate(req, res, next) {
       user.parent_user_id = tm.parent_user_id;
       user.parent_email = tm.parent_email;
       user.parent_role = tm.parent_role;
+      user.parent_reseller_id = tm.parent_reseller_id || null;
       user.team_role = tm.role_title;
       user.permissions = tm.permissions || {};
       user.effective_user_id = tm.parent_user_id;
+      user.effective_reseller_id = tm.parent_role === 'reseller'
+        ? tm.parent_user_id
+        : (tm.parent_reseller_id || user.reseller_id || null);
       user.full_name = tm.full_name || '';
     } else {
       user.is_team_member = false;
       user.effective_user_id = user.id;
+      user.effective_reseller_id = user.role === 'reseller' ? user.id : (user.reseller_id || null);
       user.team_role = user.role;
       user.permissions = {
         can_send_campaigns: true,
