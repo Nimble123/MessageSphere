@@ -1406,4 +1406,45 @@ test('Backend Logic & Route Guard Verification Suite', async (t) => {
     assert.ok(ROOT_UPLOADS_DIR, 'ROOT_UPLOADS_DIR should be defined');
     assert.strictEqual(typeof retrieveStoredFile, 'function', 'retrieveStoredFile should be a function');
   });
+
+  await t.test('Campaign Post-Commit Alert Dispatch & Error Isolation Guard', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const campaignsSrc = fs.readFileSync(path.join(__dirname, '../routes/campaigns.js'), 'utf8');
+
+    // Ensure channelType and messageText in post-commit alert use properly defined variables
+    assert.ok(
+      campaignsSrc.includes('const isDedicatedSim = (campaignChannel === \'own_number\' || campaignType === \'own_number\')'),
+      'routes/campaigns.js must define isDedicatedSim before using it in recordAndDispatchCampaignAlert'
+    );
+    assert.ok(
+      campaignsSrc.includes('const alertMessagePreview = (text && text.trim())'),
+      'routes/campaigns.js must define alertMessagePreview from text rather than undefined messageText'
+    );
+    assert.ok(
+      campaignsSrc.includes('if (!committed)'),
+      'routes/campaigns.js must guard rollback and uploaded file removal with !committed'
+    );
+  });
+
+  await t.test('Tab-Isolated Impersonation & Admin Session Preservation', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const appSrc = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+    const authMiddlewareSrc = fs.readFileSync(path.join(__dirname, '../middleware/auth.js'), 'utf8');
+    const authRoutesSrc = fs.readFileSync(path.join(__dirname, '../routes/auth.js'), 'utf8');
+
+    assert.ok(
+      appSrc.includes("sessionStorage.getItem('ms_impersonation_active_token') || localStorage.getItem('messagesphere_token')"),
+      'getAuthToken must prioritize tab-scoped sessionStorage impersonation token while preserving Admin token in localStorage'
+    );
+    assert.ok(
+      authMiddlewareSrc.includes('req.user.impersonated_by = decoded.impersonatedBy || null;'),
+      'authenticate middleware must attach impersonatedBy metadata from JWT'
+    );
+    assert.ok(
+      authRoutesSrc.includes('impersonatedBy: req.user.impersonated_by || null'),
+      'GET /api/auth/me must expose impersonatedBy so UI banner always detects active impersonation'
+    );
+  });
 });

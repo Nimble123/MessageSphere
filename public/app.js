@@ -5,10 +5,14 @@ console.log("MessageSphere Enterprise SaaS Engine v2.0 Loaded.");
 const API_BASE = '/api';
 
 function getAuthToken() {
-  return localStorage.getItem('messagesphere_token');
+  return sessionStorage.getItem('ms_impersonation_active_token') || localStorage.getItem('messagesphere_token');
 }
 
 function setAuthToken(token) {
+  sessionStorage.removeItem('ms_impersonation_active_token');
+  sessionStorage.removeItem('ms_impersonator_token');
+  sessionStorage.removeItem('ms_impersonator_info');
+  localStorage.removeItem('user');
   if (token) {
     localStorage.setItem('messagesphere_token', token);
   } else {
@@ -907,7 +911,16 @@ if (btnSubmitForgotPassword) {
 }
 
 btnShellLogout.addEventListener('click', async () => {
-  const token = getAuthToken();
+  const activeImpersonationToken = sessionStorage.getItem('ms_impersonation_active_token');
+  const legacyImpersonatorToken = sessionStorage.getItem('ms_impersonator_token');
+  const isImpersonating = Boolean(activeImpersonationToken || legacyImpersonatorToken || currentUser?.impersonatedBy);
+
+  if (isImpersonating) {
+    window.exitImpersonation();
+    return;
+  }
+
+  const token = localStorage.getItem('messagesphere_token');
   if (token) {
     try {
       await fetch('/api/auth/logout', {
@@ -916,8 +929,6 @@ btnShellLogout.addEventListener('click', async () => {
       });
     } catch (_) {}
   }
-  sessionStorage.removeItem('ms_impersonator_token');
-  sessionStorage.removeItem('ms_impersonator_info');
   setAuthToken(null);
   currentUser = null;
   if (pollInterval) clearInterval(pollInterval);
@@ -7380,68 +7391,83 @@ window.impersonateUserAccount = async function(targetId, targetEmail) {
       throw new Error(data?.error || 'Failed to obtain impersonation token');
     }
 
-    // Save current admin session token & user info in sessionStorage
-    const currentToken = getAuthToken();
-    if (!currentToken) {
-      throw new Error('No active session token found to save.');
+    // Keep Admin's real session intact in localStorage; isolate impersonation strictly to this tab via sessionStorage
+    const adminToken = localStorage.getItem('messagesphere_token');
+    if (!adminToken) {
+      throw new Error('No active session token found to preserve.');
     }
-    sessionStorage.setItem('ms_impersonator_token', currentToken);
-    sessionStorage.setItem('ms_impersonator_info', JSON.stringify({
-      id: currentUser.id,
-      email: currentUser.email,
-      role: currentUser.role
-    }));
 
-    // Set target user's token and user info
-    setAuthToken(data.token);
-    if (data.user) {
-      localStorage.setItem('user', JSON.stringify(data.user));
-    }
+    const impersonatorMeta = data.impersonator || {
+      id: currentUser?.id,
+      email: currentUser?.email,
+      role: currentUser?.role
+    };
+
+    sessionStorage.setItem('ms_impersonation_active_token', data.token);
+    sessionStorage.setItem('ms_impersonator_token', adminToken);
+    sessionStorage.setItem('ms_impersonator_info', JSON.stringify(impersonatorMeta));
 
     showToast('info', 'Entering Impersonation Mode', `Now viewing portal as ${targetEmail}...`);
-    setTimeout(() => {
-      window.location.reload();
-    }, 400);
+    window.location.reload();
   } catch (err) {
     showToast('error', 'Impersonation Failed', err.message);
   }
 };
 
 window.exitImpersonation = function() {
-  const origToken = sessionStorage.getItem('ms_impersonator_token');
-  if (!origToken || origToken === 'null' || origToken === 'undefined' || origToken.trim() === '') {
-    sessionStorage.removeItem('ms_impersonator_token');
-    sessionStorage.removeItem('ms_impersonator_info');
-    showToast('warning', 'Session Not Found', 'No valid original admin session token found in session storage.');
-    return;
-  }
+  const activeTabImpToken = sessionStorage.getItem('ms_impersonation_active_token');
+  const legacyOrigToken = sessionStorage.getItem('ms_impersonator_token');
+  const globalToken = localStorage.getItem('messagesphere_token');
 
   if (!confirm('Exit Impersonation Mode and return to your Admin session?')) {
     return;
   }
 
-  // Restore admin token
-  setAuthToken(origToken);
-  sessionStorage.removeItem('ms_impersonator_token');
-  sessionStorage.removeItem('ms_impersonator_info');
-  localStorage.removeItem('user');
+  if (pollInterval) {
+    clearInterval(pollInterval);
+    pollInterval = null;
+  }
 
-  showToast('info', 'Restoring Session', 'Returning to your Admin portal...');
-  setTimeout(() => {
+  if (activeTabImpToken && globalToken && globalToken !== activeTabImpToken) {
+    // Normal tab-isolated mode: Admin token in localStorage was never overwritten
+    sessionStorage.removeItem('ms_impersonation_active_token');
+    sessionStorage.removeItem('ms_impersonator_token');
+    sessionStorage.removeItem('ms_impersonator_info');
+    localStorage.removeItem('user');
+    showToast('info', 'Restoring Session', 'Returning to your Admin portal...');
     window.location.reload();
-  }, 400);
+    return;
+  }
+
+  if (legacyOrigToken && legacyOrigToken !== 'null' && legacyOrigToken !== 'undefined' && legacyOrigToken.trim() !== '') {
+    // Legacy restore if original token was saved in sessionStorage
+    setAuthToken(legacyOrigToken);
+    showToast('info', 'Restoring Session', 'Returning to your Admin portal...');
+    window.location.reload();
+    return;
+  }
+
+  // Fallback for pre-fix stuck impersonation tokens in localStorage: clear safely & show login
+  setAuthToken(null);
+  currentUser = null;
+  showToast('info', 'Impersonation Ended', 'Please sign in with your Admin credentials.');
+  window.location.reload();
 };
 
 window.checkImpersonationStatus = function() {
-  const impersonatorToken = sessionStorage.getItem('ms_impersonator_token');
+  const activeTabImpToken = sessionStorage.getItem('ms_impersonation_active_token');
+  const legacyImpToken = sessionStorage.getItem('ms_impersonator_token');
+  const serverImpersonator = currentUser && currentUser.impersonatedBy ? currentUser.impersonatedBy : null;
   const banner = document.getElementById('impersonation-banner');
   if (!banner) return;
 
-  if (impersonatorToken) {
-    let impInfo = null;
-    try {
-      impInfo = JSON.parse(sessionStorage.getItem('ms_impersonator_info') || '{}');
-    } catch(e) {}
+  if (activeTabImpToken || legacyImpToken || serverImpersonator) {
+    let impInfo = serverImpersonator || null;
+    if (!impInfo) {
+      try {
+        impInfo = JSON.parse(sessionStorage.getItem('ms_impersonator_info') || '{}');
+      } catch (e) {}
+    }
 
     banner.style.display = 'flex';
     const targetEmailEl = document.getElementById('impersonation-target-email');
@@ -7449,8 +7475,12 @@ window.checkImpersonationStatus = function() {
       targetEmailEl.textContent = currentUser.email;
     }
     const adminSourceEl = document.getElementById('impersonation-admin-source');
-    if (adminSourceEl && impInfo && impInfo.email) {
-      adminSourceEl.textContent = `(Controlled by ${impInfo.role === 'admin' ? 'Super Admin' : 'Reseller'}: ${impInfo.email})`;
+    if (adminSourceEl) {
+      if (impInfo && impInfo.email) {
+        adminSourceEl.textContent = `(Controlled by ${impInfo.role === 'admin' ? 'Super Admin' : 'Reseller'}: ${impInfo.email})`;
+      } else {
+        adminSourceEl.textContent = '(Controlled by Super Admin)';
+      }
     }
     if (window.lucide) setTimeout(() => lucide.createIcons({ root: banner }), 50);
   } else {

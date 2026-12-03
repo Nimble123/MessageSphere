@@ -561,6 +561,7 @@ router.get('/me', authenticate, async (req, res) => {
       parentRole: req.user.parent_role || null,
       permissions: req.user.permissions || {},
       effectiveUserId: targetUserId,
+      impersonatedBy: req.user.impersonated_by || null,
       ...credits
     });
   } catch (err) {

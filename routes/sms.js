@@ -516,20 +516,24 @@ router.post('/', authenticate, async (req, res) => {
     await client.query('COMMIT');
 
     // Trigger Admin Real-time Campaign Intent Alert (In-portal live feed, Telegram, Webhooks)
-    recordAndDispatchCampaignAlert({
-      campaignId,
-      userId: effectiveUserId,
-      actorUserId: req.user.id,
-      campaignTitle,
-      channelType: 'sms',
-      campaignType: 'gsm_sms',
-      destination: campaignDest,
-      totalNumbers: messageCount,
-      creditCost,
-      scheduledAt: scheduledDate,
-      messageText,
-      status: 'Submitted'
-    }).catch(alertErr => console.error('[SMS CAMPAIGN ALERT TRIGGER ERROR]:', alertErr.message));
+    try {
+      recordAndDispatchCampaignAlert({
+        campaignId,
+        userId: effectiveUserId,
+        actorUserId: req.user.id,
+        campaignTitle,
+        channelType: 'sms',
+        campaignType: 'gsm_sms',
+        destination: campaignDest,
+        totalNumbers: messageCount,
+        creditCost,
+        scheduledAt: scheduledDate,
+        messageText,
+        status: 'Submitted'
+      }).catch(alertErr => console.error('[SMS CAMPAIGN ALERT TRIGGER ERROR]:', alertErr.message));
+    } catch (postCommitErr) {
+      console.error('[SMS POST-COMMIT ALERT WARNING]:', postCommitErr);
+    }
 
     return res.status(201).json({
       message: 'SMS campaign created successfully!',

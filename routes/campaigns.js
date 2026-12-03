@@ -717,6 +717,7 @@ router.post('/', authenticate, uploadFields, async (req, res) => {
   }
 
   const client = await getClient();
+  let committed = false;
   try {
     await client.query('BEGIN');
 
@@ -825,28 +826,36 @@ router.post('/', authenticate, uploadFields, async (req, res) => {
     }
 
     await client.query('COMMIT');
+    committed = true;
 
-    // Persist all attached campaign media files into PostgreSQL binary store to survive container restarts
-    const uploadedFileList = Object.values(files).flat().filter(Boolean);
-    for (const file of uploadedFileList) {
-      persistUploadedFile(file).catch(e => console.warn('[PERSISTENCE WARNING]:', e.message));
+    // Post-commit side effects must never fail the committed campaign or delete uploaded media
+    try {
+      // Persist all attached campaign media files into PostgreSQL binary store to survive container restarts
+      const uploadedFileList = Object.values(files).flat().filter(Boolean);
+      for (const file of uploadedFileList) {
+        persistUploadedFile(file).catch(e => console.warn('[PERSISTENCE WARNING]:', e.message));
+      }
+
+      // Trigger Admin Real-time Campaign Intent Alert (In-portal live feed, Telegram, Webhooks)
+      const isDedicatedSim = (campaignChannel === 'own_number' || campaignType === 'own_number');
+      const alertMessagePreview = (text && text.trim()) ? text.trim() : '(Media / Interactive broadcast)';
+      recordAndDispatchCampaignAlert({
+        campaignId,
+        userId: effectiveUserId,
+        actorUserId: req.user.id,
+        campaignTitle,
+        channelType: isDedicatedSim ? 'own_sim' : 'shared_gateway',
+        campaignType,
+        destination: campaignDest,
+        totalNumbers: messageCount,
+        creditCost: messageCount,
+        scheduledAt: scheduledDate,
+        messageText: alertMessagePreview,
+        status: initialStatus
+      }).catch(alertErr => console.error('[CAMPAIGN ALERT TRIGGER ERROR]:', alertErr.message));
+    } catch (postCommitErr) {
+      console.error('[POST-COMMIT CAMPAIGN SIDE-EFFECT WARNING]:', postCommitErr);
     }
-
-    // Trigger Admin Real-time Campaign Intent Alert (In-portal live feed, Telegram, Webhooks)
-    recordAndDispatchCampaignAlert({
-      campaignId,
-      userId: effectiveUserId,
-      actorUserId: req.user.id,
-      campaignTitle,
-      channelType: isDedicatedSim ? 'own_sim' : 'shared_gateway',
-      campaignType,
-      destination: campaignDest,
-      totalNumbers: messageCount,
-      creditCost: messageCount,
-      scheduledAt: scheduledDate,
-      messageText: messageText || '(Media / Interactive broadcast)',
-      status: initialStatus
-    }).catch(alertErr => console.error('[CAMPAIGN ALERT TRIGGER ERROR]:', alertErr.message));
 
     return res.status(201).json({
       message: 'Campaign created successfully!',
@@ -860,8 +869,10 @@ router.post('/', authenticate, uploadFields, async (req, res) => {
       destination: campaignDest
     });
   } catch (err) {
-    await client.query('ROLLBACK');
-    removeUploadedFiles(files);
+    if (!committed) {
+      await client.query('ROLLBACK').catch(() => {});
+      removeUploadedFiles(files);
+    }
     console.error('Create campaign error:', err);
     return res.status(500).json({ error: 'Failed to create campaign' });
   } finally {

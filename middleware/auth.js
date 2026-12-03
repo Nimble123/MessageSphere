@@ -100,6 +100,7 @@ async function authenticate(req, res, next) {
     }
 
     req.user = user;
+    req.user.impersonated_by = decoded.impersonatedBy || null;
     next();
   } catch (err) {
     return res.status(401).json({ error: 'Unauthorized: Invalid or expired token' });
