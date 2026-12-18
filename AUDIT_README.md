@@ -85,5 +85,5 @@ The schema is automatically initialized in `db.js` on startup:
    Open browser at: `http://localhost:3000`
 
 ### Seed Default Credentials
-* **Super Admin**: `admin@messagesphere.com` / `admin123`
+* **Super Admin**: credentials deployment ke time env vars (ADMIN_EMAIL/ADMIN_PASSWORD) se set hote hain — yahan kabhi mat likho.
 * System auto-seeds required tables and schemas on first boot.
