@@ -172,6 +172,70 @@ router.get('/campaigns', authenticate, async (req, res) => {
   }
 });
 
+// Pure: build the last-N-days sent/delivered trend query, tenant-scoped
+// exactly like the campaign report above.
+function buildTrendQuery(user, days) {
+  if (user.is_team_member && !user.permissions?.can_view_campaigns) {
+    return { denied: true };
+  }
+  const effectiveRole = (user.is_team_member && user.parent_role) ? user.parent_role : user.role;
+  const targetUserId = user.effective_user_id || user.id;
+  const clauses = [];
+  const params = [days];
+  if (effectiveRole === 'reseller') {
+    params.push(targetUserId);
+    clauses.push(`(c.user_id = $${params.length} OR u.reseller_id = $${params.length})`);
+  } else if (effectiveRole !== 'admin') {
+    params.push(targetUserId);
+    clauses.push(`c.user_id = $${params.length}`);
+  }
+  const scope = clauses.length ? `AND (${clauses.join(' AND ')})` : '';
+  const sql = `
+    SELECT
+      d.day::date AS day,
+      COALESCE(SUM(COALESCE(c.delivered_count, 0) + COALESCE(c.failed_count, 0)), 0)::bigint AS sent,
+      COALESCE(SUM(c.delivered_count), 0)::bigint AS delivered,
+      COUNT(c.id)::int AS campaigns
+    FROM generate_series(
+      (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date - ($1::int - 1),
+      (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date,
+      interval '1 day'
+    ) AS d(day)
+    LEFT JOIN campaigns c
+      ON (c.created_at AT TIME ZONE 'Asia/Kolkata')::date = d.day::date
+    LEFT JOIN users u ON c.user_id = u.id AND TRUE ${scope}
+    GROUP BY d.day
+    ORDER BY d.day ASC
+  `;
+  return { denied: false, sql, params };
+}
+
+// GET /api/reports/trend?days=7 - daily sent/delivered for dashboard chart
+router.get('/trend', authenticate, async (req, res) => {
+  try {
+    let days = parseInt(req.query.days, 10);
+    if (!Number.isFinite(days)) days = 7;
+    days = Math.min(30, Math.max(1, days));
+    const built = buildTrendQuery(req.user, days);
+    if (built.denied) {
+      return res.status(403).json({ error: 'Permission Denied: Your assigned team role is not authorized to view campaigns.' });
+    }
+    const result = await query(built.sql, built.params);
+    return res.json({
+      days,
+      trend: result.rows.map(r => ({
+        day: r.day,
+        sent: Number(r.sent || 0),
+        delivered: Number(r.delivered || 0),
+        campaigns: Number(r.campaigns || 0)
+      }))
+    });
+  } catch (err) {
+    console.error('Trend API error:', err);
+    return res.status(500).json({ error: 'Failed to load the trend' });
+  }
+});
+
 // GET /api/reports/dashboard - Atomic, role-specific dashboard metrics
 router.get('/dashboard', authenticate, async (req, res) => {
   try {
@@ -404,3 +468,4 @@ module.exports = router;
 // Exported for unit tests of the pure filter/scope logic.
 module.exports.parseCampaignReportFilters = parseCampaignReportFilters;
 module.exports.buildCampaignReportQueries = buildCampaignReportQueries;
+module.exports.buildTrendQuery = buildTrendQuery;
