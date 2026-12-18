@@ -70,7 +70,7 @@ router.get('/', authenticate, requireRoles('admin', 'reseller'), async (req, res
       }
 
       usersQuery = `
-        SELECT u.id, u.email, u.role, u.is_blocked, u.reseller_id, u.full_name, u.company_name, u.phone, u.business_address, u.gstin, u.created_at, u.tax_mode, u.refund_destination, u.assigned_agent_id,
+        SELECT u.id, u.email, u.role, u.is_blocked, u.pending_approval, u.reseller_id, u.full_name, u.company_name, u.phone, u.business_address, u.gstin, u.created_at, u.tax_mode, u.refund_destination, u.assigned_agent_id,
                r.email AS reseller_email, r.full_name AS reseller_full_name, r.company_name AS reseller_company_name,
                ag.email AS agent_email, ag.full_name AS agent_full_name,
                (
@@ -121,7 +121,7 @@ router.get('/', authenticate, requireRoles('admin', 'reseller'), async (req, res
       }
 
       usersQuery = `
-        SELECT u.id, u.email, u.role, u.is_blocked, u.reseller_id, u.full_name, u.company_name, u.phone, u.business_address, u.gstin, u.created_at, u.tax_mode, u.refund_destination, u.assigned_agent_id,
+        SELECT u.id, u.email, u.role, u.is_blocked, u.pending_approval, u.reseller_id, u.full_name, u.company_name, u.phone, u.business_address, u.gstin, u.created_at, u.tax_mode, u.refund_destination, u.assigned_agent_id,
                r.email AS reseller_email, r.full_name AS reseller_full_name, r.company_name AS reseller_company_name,
                ag.email AS agent_email, ag.full_name AS agent_full_name,
                CASE 
@@ -166,6 +166,7 @@ router.get('/', authenticate, requireRoles('admin', 'reseller'), async (req, res
       email: u.email,
       role: u.role,
       isBlocked: u.is_blocked,
+      pendingApproval: Boolean(u.pending_approval),
       resellerId: u.reseller_id,
       resellerEmail: u.reseller_email,
       resellerFullName: u.reseller_full_name,
@@ -222,7 +223,7 @@ router.get('/:id/360', authenticate, async (req, res) => {
 
     // 1. User base profile & managing reseller
     const userResult = await query(`
-      SELECT u.id, u.email, u.role, u.is_blocked, u.reseller_id, u.full_name, u.company_name, u.phone, u.business_address, u.gstin, u.tax_mode, u.refund_destination, u.created_at,
+      SELECT u.id, u.email, u.role, u.is_blocked, u.pending_approval, u.reseller_id, u.full_name, u.company_name, u.phone, u.business_address, u.gstin, u.tax_mode, u.refund_destination, u.created_at,
              r.email AS reseller_email, r.full_name AS reseller_name
       FROM users u
       LEFT JOIN users r ON u.reseller_id = r.id
@@ -598,7 +599,7 @@ router.patch('/:id/block', authenticate, requireRoles('admin', 'reseller'), asyn
   }
 
   try {
-    const userCheck = await query('SELECT id, reseller_id, is_blocked FROM users WHERE id = $1', [targetId]);
+    const userCheck = await query('SELECT id, reseller_id, is_blocked, pending_approval FROM users WHERE id = $1', [targetId]);
     if (userCheck.rows.length === 0) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -616,7 +617,11 @@ router.patch('/:id/block', authenticate, requireRoles('admin', 'reseller'), asyn
     const client = await getClient();
     try {
       await client.query('BEGIN');
-      await client.query('UPDATE users SET is_blocked = $1, token_version = token_version + 1 WHERE id = $2', [newBlockedState, targetId]);
+      // Unblocking a pending-approval signup approves it (clears the flag)
+      await client.query(
+        'UPDATE users SET is_blocked = $1, pending_approval = CASE WHEN $1 THEN pending_approval ELSE FALSE END, token_version = token_version + 1 WHERE id = $2',
+        [newBlockedState, targetId]
+      );
       await logAudit(client, {
         actorId: req.user.id,
         entityType: 'user',
@@ -632,7 +637,14 @@ router.patch('/:id/block', authenticate, requireRoles('admin', 'reseller'), asyn
       client.release();
     }
 
-    return res.json({ message: `User ${newBlockedState ? 'blocked' : 'unblocked'} successfully`, isBlocked: newBlockedState });
+    const approvedPending = !newBlockedState && Boolean(targetUser.pending_approval);
+    return res.json({
+      message: approvedPending
+        ? 'Account approved successfully. The user can now sign in.'
+        : `User ${newBlockedState ? 'blocked' : 'unblocked'} successfully`,
+      isBlocked: newBlockedState,
+      pendingApproval: false
+    });
   } catch (err) {
     console.error('Block user error:', err);
     return res.status(500).json({ error: 'Failed to update user block status' });

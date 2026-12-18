@@ -7,6 +7,7 @@ const { authenticate, requireRoles, getEffectiveRole, JWT_SECRET } = require('..
 const { logAudit } = require('../services/audit');
 const { hashPassword, comparePassword } = require('../services/hasher');
 const { isValidEmail, normalizePhoneNumber } = require('../services/telecom');
+const { isDisposableEmail, needsPendingApproval, demoGrantDecision, hashIp, MAX_ACCOUNTS_PER_PHONE } = require('../services/registrationGuard');
 
 // Anti-brute force rate limiters
 const loginLimiter = rateLimit({
@@ -18,11 +19,11 @@ const loginLimiter = rateLimit({
 });
 
 const registerLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 15, // max 15 registration attempts per IP
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 3, // max 3 registration attempts per IP per hour (strict, per owner preference)
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many account registrations attempted from this IP. Please wait 15 minutes.' }
+  message: { error: 'Too many account registrations attempted from this IP. Please try again after an hour.' }
 });
 
 const forgotPasswordLimiter = rateLimit({
@@ -76,8 +77,11 @@ router.post('/login', loginLimiter, async (req, res) => {
         entityType: 'user',
         entityId: user.id,
         action: 'login_blocked',
-        details: { email: user.email, reason: 'account_suspended', ip: clientIp }
+        details: { email: user.email, reason: user.pending_approval ? 'pending_approval' : 'account_suspended', ip: clientIp }
       });
+      if (user.pending_approval) {
+        return res.status(403).json({ error: 'Your account is awaiting admin approval. You will be able to sign in once it is approved.' });
+      }
       return res.status(403).json({ error: 'Your account has been blocked. Please contact support.' });
     }
 
@@ -237,6 +241,9 @@ router.post('/register', registerLimiter, async (req, res) => {
   if (!isValidEmail(cleanEmail)) {
     return res.status(400).json({ error: 'A valid email address is required' });
   }
+  if (isDisposableEmail(cleanEmail)) {
+    return res.status(400).json({ error: 'Temporary/disposable email addresses are not allowed. Please register with your permanent business email.' });
+  }
   if (!full_name || !String(full_name).trim()) {
     return res.status(400).json({ error: 'Full name is required' });
   }
@@ -324,6 +331,17 @@ router.post('/register', registerLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Unable to register account with the provided details. Please verify your email or sign in.' });
     }
 
+    // Same phone number can hold at most MAX_ACCOUNTS_PER_PHONE accounts.
+    // Generic error, same style as duplicate-email, to avoid enumeration.
+    const phoneCheck = await client.query(`
+      SELECT COUNT(*)::int AS cnt FROM users
+      WHERE regexp_replace(COALESCE(phone, ''), '\\D', '', 'g') IN ($1, RIGHT($1, 10), '0' || RIGHT($1, 10))
+    `, [normalizedPhone]);
+    if (phoneCheck.rows[0].cnt >= MAX_ACCOUNTS_PER_PHONE) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Unable to register account with the provided details. Please verify your email or sign in.' });
+    }
+
     if (!isResellerSignup) {
       if (candidateSlug) {
         // Strictly match invite_code (never match numeric reseller_id)
@@ -371,13 +389,21 @@ router.post('/register', registerLimiter, async (req, res) => {
 
     const passwordHash = await hashPassword(password);
     const assignedRole = isResellerSignup ? 'reseller' : 'user';
+    // Anti-fake-account: reseller and direct (uninvited) client signups wait
+    // for admin approval. Pending accounts are created blocked; admin
+    // approves by unblocking from the panel (clears pending_approval).
+    const pendingApproval = needsPendingApproval({
+      isResellerSignup,
+      isDemo,
+      hasInviteOrDomain: resellerId !== null
+    });
     const effectiveGstin = String(req.body.gstin || gstin || '').trim().toUpperCase().slice(0, 20) || null;
     const taxMode = (effectiveGstin && effectiveGstin.length >= 10) ? 'with_gst' : 'non_gst';
 
     const insertResult = await client.query(`
-      INSERT INTO users (email, password_hash, role, reseller_id, full_name, company_name, phone, business_address, gstin, tax_mode, refund_destination, is_demo)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'user', $11)
-      RETURNING id, email, role, is_blocked, reseller_id, full_name, company_name, phone, business_address, gstin, tax_mode, refund_destination, is_demo, created_at
+      INSERT INTO users (email, password_hash, role, reseller_id, full_name, company_name, phone, business_address, gstin, tax_mode, refund_destination, is_demo, is_blocked, pending_approval)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'user', $11, $12, $12)
+      RETURNING id, email, role, is_blocked, pending_approval, reseller_id, full_name, company_name, phone, business_address, gstin, tax_mode, refund_destination, is_demo, created_at
     `, [
       cleanEmail,
       passwordHash,
@@ -389,7 +415,8 @@ router.post('/register', registerLimiter, async (req, res) => {
       String(business_address || '').trim().slice(0, 2000) || null,
       effectiveGstin,
       taxMode,
-      isDemo
+      isDemo,
+      pendingApproval
     ]);
 
     const newUser = insertResult.rows[0];
@@ -398,8 +425,27 @@ router.post('/register', registerLimiter, async (req, res) => {
     await initializeUserCredits(client, newUser.id, customRates);
 
     // DEMO ACCOUNT CREDIT ALLOCATION:
-    // If registered as demo, grant 25 credits to each category in domestic, strictly EXCLUDING own_number
+    // If registered as demo, grant 25 credits to each category in domestic, strictly EXCLUDING own_number.
+    // Anti-farming: free demo credits only once per phone number and once per IP (hashed).
+    let demoCreditsGranted = 0;
     if (isDemo) {
+      const ipHash = hashIp(clientIp);
+      // Serialize concurrent demo signups for the same phone/IP
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`demo-grant:${normalizedPhone}`]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`demo-grant-ip:${ipHash}`]);
+      const existingGrant = await client.query(
+        'SELECT id FROM demo_credit_grants WHERE phone = $1 OR ip_hash = $2 LIMIT 1',
+        [normalizedPhone, ipHash]
+      );
+      if (demoGrantDecision(existingGrant.rows[0]).grant) {
+        demoCreditsGranted = 125;
+        await client.query(
+          'INSERT INTO demo_credit_grants (phone, ip_hash, user_id) VALUES ($1, $2, $3)',
+          [normalizedPhone, ipHash, newUser.id]
+        );
+      }
+    }
+    if (isDemo && demoCreditsGranted > 0) {
       const DEMO_CREDIT_AMOUNT = 25;
       const demoChannels = ['gsm_sms', 'normal', 'cta', 'dp', 'dp_cta']; // strictly excludes 'own_number'
       for (const channelType of demoChannels) {
@@ -476,14 +522,17 @@ router.post('/register', registerLimiter, async (req, res) => {
         commitmentQty: (isResellerSignup && !isDemo) ? commitmentQty : 0,
         commitmentChannel: (isResellerSignup && !isDemo) ? commitmentChannel : null,
         totalAmount: (isResellerSignup && !isDemo) ? totalAmount : 0,
-        demoCreditsGranted: isDemo ? 125 : 0,
+        demoCreditsGranted,
+        pendingApproval,
         ip: clientIp
       }
     });
 
     await client.query('COMMIT');
 
-    const token = jwt.sign(
+    // Pending-approval accounts get no token and cannot sign in until an
+    // admin approves them (unblocks) from the panel.
+    const token = pendingApproval ? null : jwt.sign(
       { userId: newUser.id, email: newUser.email, role: newUser.role, tokenVersion: 1 },
       JWT_SECRET,
       { expiresIn: '7d' }
@@ -492,7 +541,13 @@ router.post('/register', registerLimiter, async (req, res) => {
     const credits = await getUserCredits(newUser.id);
 
     let welcomeMessage = 'Registration successful! Welcome to MessageSphere.';
-    if (isDemo) {
+    if (pendingApproval) {
+      welcomeMessage = isResellerSignup
+        ? 'Reseller partner registration received! Your account is awaiting admin approval, and your 1 Lakh credit onboarding order is pending verification. You will be able to sign in once approved.'
+        : 'Registration received! Your account is awaiting admin approval. You will be able to sign in once approved.';
+    } else if (isDemo && demoCreditsGranted === 0) {
+      welcomeMessage = 'Demo account activated! Free demo credits were already used with this phone number or network, so no trial credits were added this time.';
+    } else if (isDemo) {
       welcomeMessage = isResellerSignup
         ? 'Demo Reseller Partner account activated! You have 25 free test credits per channel to test white-labeling and dispatches.'
         : 'Demo Account activated! 25 Free Trial Credits added to your wallet across GSM SMS and WhatsApp channels.';
@@ -502,6 +557,8 @@ router.post('/register', registerLimiter, async (req, res) => {
 
     return res.status(201).json({
       message: welcomeMessage,
+      pendingApproval,
+      demoCreditsGranted,
       token,
       user: {
         id: newUser.id,
