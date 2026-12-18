@@ -112,12 +112,25 @@ async function authenticate(req, res, next) {
   }
 }
 
+// Role of the organization the caller acts for: a team member acts on behalf
+// of their parent account, so authorization scope must use the parent's role
+// (and effective_user_id), never the staff account's own 'user' role.
+function getEffectiveRole(user) {
+  if (!user) return null;
+  return (user.is_team_member && user.parent_role) ? user.parent_role : user.role;
+}
+
+// True only for the platform owner account itself, not admin staff.
+function isRootAdmin(user) {
+  return Boolean(user) && user.role === 'admin' && !user.is_team_member;
+}
+
 function requireRoles(...roles) {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(403).json({ error: 'Forbidden: Insufficient permissions' });
     }
-    const effectiveRole = (req.user.is_team_member && req.user.parent_role) ? req.user.parent_role : req.user.role;
+    const effectiveRole = getEffectiveRole(req.user);
     if (!roles.includes(req.user.role) && !roles.includes(effectiveRole)) {
       return res.status(403).json({ error: 'Forbidden: Insufficient permissions' });
     }
@@ -147,5 +160,7 @@ module.exports = {
   authenticate,
   requireRoles,
   requirePermission,
+  getEffectiveRole,
+  isRootAdmin,
   JWT_SECRET
 };
