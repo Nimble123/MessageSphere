@@ -144,6 +144,19 @@ async function initDB() {
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);`);
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS business_address TEXT;`);
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS gstin VARCHAR(20);`);
+    // Self-registrations awaiting admin approval (also is_blocked=TRUE until approved)
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_approval BOOLEAN DEFAULT FALSE;`);
+
+    // Demo-credit grants: free trial credits only once per phone and once per IP (hashed)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS demo_credit_grants (
+        id SERIAL PRIMARY KEY,
+        phone VARCHAR(30) NOT NULL UNIQUE,
+        ip_hash VARCHAR(64) NOT NULL UNIQUE,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
 
     // 6. Contact Groups & Contacts
     await client.query(`
