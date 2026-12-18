@@ -462,19 +462,19 @@ window.switchView = function(viewId) {
       'view-dashboard': { title: 'Dashboard Overview', breadcrumb: 'MessageSphere / Overview' },
       'view-new-campaign': { title: 'Create WhatsApp Campaign', breadcrumb: 'MessageSphere / WhatsApp / New' },
       'view-campaigns': { title: 'WhatsApp Campaigns & Reports', breadcrumb: 'MessageSphere / WhatsApp / Campaigns' },
-      'view-contacts': { title: 'Phonebook & DND Blacklist', breadcrumb: 'MessageSphere / Audience / Phonebook' },
+      'view-contacts': { title: 'Contacts', breadcrumb: 'MessageSphere / Audience / Contacts' },
       'view-templates': { title: 'Message Templates', breadcrumb: 'MessageSphere / Content / Templates' },
       'view-wallet': { title: 'Credit Wallets & Ledger Statement', breadcrumb: 'MessageSphere / Billing / Passbook' },
       'view-billing': { title: 'Top-up Requests & Orders', breadcrumb: 'MessageSphere / Billing / Orders' },
       'view-plans': { title: 'Credit Plans & Pricing Packages', breadcrumb: 'MessageSphere / Billing / Plans' },
       'view-users': { title: 'User & Reseller Management', breadcrumb: 'MessageSphere / Administration / Users' },
-      'view-operations': { title: 'Operations Audit & Controls', breadcrumb: 'MessageSphere / Administration / Operations Audit' },
+      'view-operations': { title: 'Activity Log', breadcrumb: 'MessageSphere / Administration / Activity Log' },
       'view-resellers': { title: 'Reseller Network', breadcrumb: 'MessageSphere / Administration / Resellers' },
       'view-branding': { title: 'White-label Brand', breadcrumb: 'MessageSphere / Reseller / Brand' },
       'view-settings': { title: 'Account Settings', breadcrumb: 'MessageSphere / Settings / Profile' },
-      'view-sms-new': { title: 'Create GSM Bulk SMS Campaign', breadcrumb: 'MessageSphere / GSM SMS / New Broadcast' },
-      'view-sms': { title: 'GSM Bulk SMS Broadcasts', breadcrumb: 'MessageSphere / GSM SMS / Broadcasts' },
-      'view-links': { title: 'Link Shortener & CTR Tracker', breadcrumb: 'MessageSphere / Audience / Link Tracker' },
+      'view-sms-new': { title: 'Create Bulk SMS Campaign', breadcrumb: 'MessageSphere / GSM SMS / New Campaign' },
+      'view-sms': { title: 'Bulk SMS Campaigns', breadcrumb: 'MessageSphere / GSM SMS / Campaigns' },
+      'view-links': { title: 'Link Clicks', breadcrumb: 'MessageSphere / Audience / Link Clicks' },
       'view-team': { title: 'Team Members & Staff RBAC', breadcrumb: 'MessageSphere / Organization / Team RBAC' }
     };
 
@@ -605,6 +605,11 @@ if (sidebarMobileBackdrop) {
 }
 
 navItems.forEach(item => {
+  item.setAttribute('tabindex', '0');
+  item.setAttribute('role', 'button');
+  item.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.click(); }
+  });
   item.addEventListener('click', () => {
     const viewId = item.dataset.view;
     if (viewId) switchView(viewId);
@@ -633,8 +638,6 @@ if (btnDashViewAll) {
 // --- AUTHENTICATION FLOW ---
 if (btnAutoFillAdmin) {
   btnAutoFillAdmin.addEventListener('click', () => {
-    loginEmailInput.value = 'admin@messagesphere.com';
-    loginPasswordInput.value = 'admin123';
     if (authErrorBox) authErrorBox.style.display = 'none';
   });
 }
@@ -773,10 +776,10 @@ window.updateResellerOrderEstimate = function() {
   const gst = hasGstin ? (base * 0.18) : 0;
   const total = base + gst;
 
-  if (estQtyEl) estQtyEl.textContent = qty.toLocaleString();
+  if (estQtyEl) estQtyEl.textContent = qty.toLocaleString('en-IN');
   if (estRateEl) estRateEl.textContent = `₹${rate.toFixed(4)}`;
   if (estTotalEl) {
-    estTotalEl.textContent = hasGstin ? `₹${Math.round(total).toLocaleString()} (incl. GST)` : `₹${Math.round(total).toLocaleString()}`;
+    estTotalEl.textContent = hasGstin ? `₹${Math.round(total).toLocaleString('en-IN')} (incl. GST)` : `₹${Math.round(total).toLocaleString('en-IN')}`;
   }
 };
 
@@ -1398,7 +1401,7 @@ function updateCreditDisplays() {
 
   const smsBalEl = document.getElementById('sms-kpi-balance');
   if (smsBalEl) {
-    smsBalEl.textContent = Number(currentUser.credits_gsm_sms_domestic || 0).toLocaleString();
+    smsBalEl.textContent = Number(currentUser.credits_gsm_sms_domestic || 0).toLocaleString('en-IN');
   }
 
   const domTotal = (currentUser.credits_gsm_sms_domestic || 0) + (currentUser.credits_normal_domestic || 0) + (currentUser.credits_dp_domestic || 0) + (currentUser.credits_cta_domestic || 0) + (currentUser.credits_dp_cta_domestic || 0) + (currentUser.credits_own_number_domestic || 0);
@@ -1428,26 +1431,26 @@ function updateCreditDisplays() {
       domPill.style.display = 'inline-flex';
       domPill.style.background = '#f0fdf4';
       domPill.style.borderColor = '#bbf7d0';
-      domPill.innerHTML = `<i data-lucide="coins" style="width:14px;height:14px;color:#059669;"></i> Stock Dom: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString()}</strong>`;
+      domPill.innerHTML = `<i data-lucide="coins" style="width:14px;height:14px;color:#059669;"></i> India Credits: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString('en-IN')}</strong>`;
     }
     if (intlPill) {
       intlPill.style.display = 'inline-flex';
       intlPill.style.background = '#f0fdf4';
       intlPill.style.borderColor = '#bbf7d0';
-      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:#059669;"></i> Stock Intl: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString()}</strong>`;
+      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:#059669;"></i> International Credits: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString('en-IN')}</strong>`;
     }
   } else {
     if (domPill) {
       domPill.style.display = 'inline-flex';
       domPill.style.background = '';
       domPill.style.borderColor = '';
-      domPill.innerHTML = `<i data-lucide="wallet" style="width:14px;height:14px;color:#4f46e5;"></i> Dom: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString()}</strong>`;
+      domPill.innerHTML = `<i data-lucide="wallet" style="width:14px;height:14px;color:#4f46e5;"></i> India Credits: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString('en-IN')}</strong>`;
     }
     if (intlPill) {
       intlPill.style.display = 'inline-flex';
       intlPill.style.background = '';
       intlPill.style.borderColor = '';
-      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:#0ea5e9;"></i> Intl: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString()}</strong>`;
+      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:#0ea5e9;"></i> International Credits: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString('en-IN')}</strong>`;
     }
   }
 
@@ -1496,7 +1499,7 @@ function updateWalletView() {
   if (!currentUser) return;
   const setEl = (id, val) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = (val || 0).toLocaleString();
+    if (el) el.textContent = (val || 0).toLocaleString('en-IN');
   };
 
   const route = walletActiveRoute || 'domestic';
@@ -1607,7 +1610,7 @@ function updateWalletView() {
 
   const distSummary = document.getElementById('wallet-dist-summary-text');
   if (distSummary) {
-    distSummary.textContent = `${activeTotal.toLocaleString()} usable credits (${route === 'domestic' ? 'India' : 'Intl'})`;
+    distSummary.textContent = `${activeTotal.toLocaleString('en-IN')} usable credits (${route === 'domestic' ? 'India' : 'Intl'})`;
   }
 
   // Backward compatibility with previous breakdown elements if present
@@ -1705,11 +1708,11 @@ async function loadResellerWalletData() {
     const clientCountEl = document.getElementById('reseller-stat-client-count');
     const btnClientCountEl = document.getElementById('reseller-btn-client-count');
 
-    if (vaultStockEl) vaultStockEl.textContent = myTotal.toLocaleString();
-    if (clientStockEl) clientStockEl.textContent = totalClientCredits.toLocaleString();
-    if (networkTotalEl) networkTotalEl.textContent = (myTotal + totalClientCredits).toLocaleString();
-    if (clientCountEl) clientCountEl.textContent = clients.length.toLocaleString();
-    if (btnClientCountEl) btnClientCountEl.textContent = clients.length.toLocaleString();
+    if (vaultStockEl) vaultStockEl.textContent = myTotal.toLocaleString('en-IN');
+    if (clientStockEl) clientStockEl.textContent = totalClientCredits.toLocaleString('en-IN');
+    if (networkTotalEl) networkTotalEl.textContent = (myTotal + totalClientCredits).toLocaleString('en-IN');
+    if (clientCountEl) clientCountEl.textContent = clients.length.toLocaleString('en-IN');
+    if (btnClientCountEl) btnClientCountEl.textContent = clients.length.toLocaleString('en-IN');
   } catch (err) {
     console.error('Error loading reseller wallet data:', err);
   }
@@ -1891,11 +1894,11 @@ window.renderResellerClientsTable = function(clients) {
           <div style="font-weight: 700; color: #1e293b;">${escapeHtml(c.email)}</div>
           <div style="font-size: 0.72rem; color: #64748b;">${escapeHtml(c.company_name || c.full_name || 'Standard Client')}</div>
         </td>
-        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #2563eb;">${sms.toLocaleString()}</td>
-        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #10b981;">${normal.toLocaleString()}</td>
-        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #0284c7;">${dp.toLocaleString()}</td>
-        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #d97706;">${cta.toLocaleString()}</td>
-        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 800; color: #0f172a;">${total.toLocaleString()}</td>
+        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #2563eb;">${sms.toLocaleString('en-IN')}</td>
+        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #10b981;">${normal.toLocaleString('en-IN')}</td>
+        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #0284c7;">${dp.toLocaleString('en-IN')}</td>
+        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 700; color: #d97706;">${cta.toLocaleString('en-IN')}</td>
+        <td style="padding: 9px 10px; text-align: right; font-family: monospace; font-weight: 800; color: #0f172a;">${total.toLocaleString('en-IN')}</td>
         <td style="padding: 9px 12px; text-align: center;">
           <div style="display: inline-flex; gap: 4px;">
             <button type="button" class="btn-action btn-action-primary" data-action="quick-allot" data-user-id="${c.id}" data-email="${escapeHtml(c.email)}" data-mode="credit" style="padding: 3px 8px; font-size: 0.72rem; border-radius: 5px;">
@@ -2150,14 +2153,14 @@ async function loadLedgerTransactions() {
     const statInEl = document.getElementById('ledger-stat-in');
     const statOutEl = document.getElementById('ledger-stat-out');
     const statRefundEl = document.getElementById('ledger-stat-refund');
-    if (statCountEl) statCountEl.textContent = (ledgerTotalCount || displayedTxs.length).toLocaleString();
-    if (statInEl) statInEl.textContent = `+${totalIn.toLocaleString()} Credits`;
-    if (statOutEl) statOutEl.textContent = `-${totalOut.toLocaleString()} Credits`;
-    if (statRefundEl) statRefundEl.textContent = `+${totalRefund.toLocaleString()} Credits`;
+    if (statCountEl) statCountEl.textContent = (ledgerTotalCount || displayedTxs.length).toLocaleString('en-IN');
+    if (statInEl) statInEl.textContent = `+${totalIn.toLocaleString('en-IN')} Credits`;
+    if (statOutEl) statOutEl.textContent = `-${totalOut.toLocaleString('en-IN')} Credits`;
+    if (statRefundEl) statRefundEl.textContent = `+${totalRefund.toLocaleString('en-IN')} Credits`;
 
     // Update KPI count if present
     const txCountEl = document.getElementById('wallet-summary-tx-count');
-    if (txCountEl) txCountEl.textContent = (ledgerTotalCount || displayedTxs.length).toLocaleString();
+    if (txCountEl) txCountEl.textContent = (ledgerTotalCount || displayedTxs.length).toLocaleString('en-IN');
 
     // Update Bank-grade Pagination controls
     const totalPages = Math.max(1, Math.ceil((ledgerTotalCount || displayedTxs.length) / ledgerPageSize));
@@ -2171,7 +2174,7 @@ async function loadLedgerTransactions() {
     const endRecord = Math.min(ledgerTotalCount || displayedTxs.length, ledgerCurrentPage * ledgerPageSize);
 
     if (pageShowingEl) pageShowingEl.textContent = `${startRecord}–${endRecord}`;
-    if (pageTotalEl) pageTotalEl.textContent = (ledgerTotalCount || displayedTxs.length).toLocaleString();
+    if (pageTotalEl) pageTotalEl.textContent = (ledgerTotalCount || displayedTxs.length).toLocaleString('en-IN');
     if (pageNumEl) pageNumEl.textContent = `Page ${ledgerCurrentPage} of ${totalPages}`;
     if (prevBtn) prevBtn.disabled = ledgerCurrentPage <= 1;
     if (nextBtn) nextBtn.disabled = ledgerCurrentPage >= totalPages;
@@ -2250,11 +2253,11 @@ async function loadLedgerTransactions() {
       let channelLabel = 'Normal WhatsApp Text';
       let channelIcon = 'message-square';
       if (rawType === 'gsm_sms') {
-        channelLabel = 'GSM Bulk SMS';
+        channelLabel = 'Bulk SMS';
         channelIcon = 'radio';
       } else if (rawType === 'normal') {
         if (/sms\b/i.test(rawReason)) {
-          channelLabel = 'GSM Bulk SMS';
+          channelLabel = 'Bulk SMS';
           channelIcon = 'radio';
         } else {
           channelLabel = 'Normal WhatsApp Text';
@@ -2313,7 +2316,7 @@ async function loadLedgerTransactions() {
           <td><strong style="font-size:0.82rem;color:#1e293b;display:inline-flex;align-items:center;gap:5px;"><i data-lucide="${channelIcon}" style="width:13px;height:13px;color:#4f46e5;"></i> ${escapeHtml(channelLabel)}</strong></td>
           <td><span style="font-size:0.78rem;color:var(--slate-600);display:inline-flex;align-items:center;gap:4px;"><i data-lucide="${destIcon}" style="width:12px;height:12px;color:#64748b;"></i> ${destLabel}</span></td>
           <td style="text-align:right;white-space:nowrap;">
-            <strong style="color:${amountColor};font-size:0.92rem;font-family:monospace;">${amountSign}${creditsQty.toLocaleString()}</strong>
+            <strong style="color:${amountColor};font-size:0.92rem;font-family:monospace;">${amountSign}${creditsQty.toLocaleString('en-IN')}</strong>
             <div style="font-size:0.67rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.02em;">Credits</div>
           </td>
           <td style="text-align:right;white-space:nowrap;">
@@ -2518,21 +2521,33 @@ function setCampaignType(type) {
 
   // Dynamically configure media attachment and CTA builder based on chosen type
   if (type === 'normal') {
-    if (composerAttachmentGroup) composerAttachmentGroup.style.display = 'none';
-    if (composerCtaGroup) composerCtaGroup.style.display = 'none';
-    if (composerCtaToggle) { composerCtaToggle.checked = false; composerCtaBox.style.display = 'none'; }
-    resetAllMediaUploads();
-    window.composerTemplateAttachmentUrl = null;
-    previewBubbleCta.style.display = 'none';
-  } else if (type === 'dp') {
-    // DP Broadcast: Profile Picture (DP Avatar) + Broadcast Media (Images 1-4, Video, or PDF)
+    // Normal WhatsApp: optional media — up to 3 images + 1 video + 1 PDF (India & International)
     if (composerAttachmentGroup) composerAttachmentGroup.style.display = 'block';
-    if (boxDpUpload) boxDpUpload.style.display = 'block';
+    if (boxDpUpload) boxDpUpload.style.display = 'none';
     if (boxImagesUpload) boxImagesUpload.style.display = 'block';
     if (boxVideoUpload) boxVideoUpload.style.display = 'block';
     if (boxPdfUpload) boxPdfUpload.style.display = 'block';
+    const slot4 = document.getElementById('slot-image-4');
+    if (slot4) slot4.style.display = 'none';
+    if (composerAttachmentTitle) composerAttachmentTitle.textContent = 'Photos / Video / PDF (optional)';
+    if (composerAttachmentSubtitle) composerAttachmentSubtitle.textContent = 'Zyada se zyada 3 photos, 1 video aur 1 PDF attach kar sakte hain. Bina attachment ke bhi message jayega.';
+    if (composerCtaGroup) composerCtaGroup.style.display = 'none';
+    if (composerCtaToggle) { composerCtaToggle.checked = false; composerCtaBox.style.display = 'none'; }
+    resetDpMedia();
+    resetCtaMedia();
+    previewBubbleCta.style.display = 'none';
+    updatePreviewMedia();
+  } else if (type === 'dp') {
+    // DP Campaign: Profile Picture (DP Avatar) + Campaign Media (Images 1-4, Video, or PDF)
+    if (composerAttachmentGroup) composerAttachmentGroup.style.display = 'block';
+    if (boxDpUpload) boxDpUpload.style.display = 'block';
+    if (boxImagesUpload) boxImagesUpload.style.display = 'block';
+    const slot4dp = document.getElementById('slot-image-4');
+    if (slot4dp) slot4dp.style.display = '';
+    if (boxVideoUpload) boxVideoUpload.style.display = 'block';
+    if (boxPdfUpload) boxPdfUpload.style.display = 'block';
     if (composerAttachmentTitle) composerAttachmentTitle.textContent = 'Campaign Media Attachments (DP + Gallery / Video / PDF)';
-    if (composerAttachmentSubtitle) composerAttachmentSubtitle.textContent = 'Upload sender avatar and broadcast images, video, or PDF document.';
+    if (composerAttachmentSubtitle) composerAttachmentSubtitle.textContent = 'Upload sender avatar and campaign images, video, or PDF document.';
 
     if (composerCtaGroup) composerCtaGroup.style.display = 'none';
     if (composerCtaToggle) { composerCtaToggle.checked = false; composerCtaBox.style.display = 'none'; }
@@ -2682,7 +2697,7 @@ function applyExtractedNumbers(rawContent, filename) {
   const cleanNumbersText = validNumbers.join('\n');
   composerNumbers.value = cleanNumbersText;
   
-  let msg = `Extracted ${validNumbers.length.toLocaleString()} valid numbers from ${filename}.`;
+  let msg = `Extracted ${validNumbers.length.toLocaleString('en-IN')} valid numbers from ${filename}.`;
   if (isCapped) {
     msg += ` (Capped at 50,000 maximum campaign limit).`;
   }
@@ -3236,7 +3251,7 @@ function updateCostCalculator() {
   const { validNumbers, duplicateCount, invalidCount, dndCount, isCapped } = processContactInput(composerNumbers.value || '', selectedDestination);
   const count = validNumbers.length;
 
-  recipientCountBadge.innerHTML = `<i data-lucide="check" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-right:3px;"></i>${count.toLocaleString()} / 50,000 valid`;
+  recipientCountBadge.innerHTML = `<i data-lucide="check" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-right:3px;"></i>${count.toLocaleString('en-IN')} / 50,000 valid`;
   if (isCapped) {
     recipientCountBadge.innerHTML += ` <span style="background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;font-size:0.7rem;margin-left:4px;">(Max 50k Limit)</span>`;
   }
@@ -3281,7 +3296,7 @@ function updateCostCalculator() {
   const campaignType = selectedCampaignType;
   const destLabel = selectedDestination === 'international' ? 'International' : 'Domestic (India)';
   document.getElementById('cost-campaign-type').textContent = `${typeLabels[campaignType]} • ${destLabel}`;
-  document.getElementById('cost-target-count').textContent = count.toLocaleString();
+  document.getElementById('cost-target-count').textContent = count.toLocaleString('en-IN');
 
   const creditField = `credits_${campaignType}_${selectedDestination}`;
   const currentBal = target ? (target[creditField] || 0) : 0;
@@ -3289,7 +3304,7 @@ function updateCostCalculator() {
   const balancePill = document.getElementById('composer-target-balance-pill');
   if (balancePill) {
     if (target) {
-      balancePill.innerHTML = `Wallet (${escapeHtml(target.email)}): <strong>${currentBal.toLocaleString()}</strong> credits`;
+      balancePill.innerHTML = `Wallet (${escapeHtml(target.email)}): <strong>${currentBal.toLocaleString('en-IN')}</strong> credits`;
       balancePill.style.background = '#dbeafe';
       balancePill.style.color = '#1e40af';
       balancePill.style.borderColor = '#93c5fd';
@@ -3304,12 +3319,25 @@ function updateCostCalculator() {
   const costBalEl = document.getElementById('cost-current-bal');
   if (costBalEl) {
     const targetLabel = target ? `(${target.email})` : '(No account chosen)';
-    costBalEl.textContent = `${currentBal.toLocaleString()} credits ${targetLabel}`;
+    costBalEl.textContent = `${currentBal.toLocaleString('en-IN')} credits ${targetLabel}`;
   }
 
   const afterBal = currentBal - count;
+  const waCostLine = document.getElementById('wa-cost-line');
+  if (waCostLine) {
+    if (count === 0) {
+      waCostLine.textContent = 'Numbers dalte hi yahan kharcha dikhega — kitne credits katega aur balance kitna bachega.';
+      waCostLine.style.background = '#f0fdf4'; waCostLine.style.color = '#0f172a';
+    } else if (afterBal < 0) {
+      waCostLine.textContent = `${count.toLocaleString('en-IN')} recipients × 1 credit = ${count.toLocaleString('en-IN')} credits lagega. Balance sirf ${currentBal.toLocaleString('en-IN')} hai — pehle top-up karo.`;
+      waCostLine.style.background = '#fef2f2'; waCostLine.style.color = '#991b1b';
+    } else {
+      waCostLine.textContent = `${count.toLocaleString('en-IN')} recipients × 1 credit = ${count.toLocaleString('en-IN')} credits katega. Bhejne ke baad balance: ${afterBal.toLocaleString('en-IN')} credits.`;
+      waCostLine.style.background = '#f0fdf4'; waCostLine.style.color = '#14532d';
+    }
+  }
   const afterBalEl = document.getElementById('cost-after-bal');
-  afterBalEl.textContent = `${afterBal.toLocaleString()} credits`;
+  afterBalEl.textContent = `${afterBal.toLocaleString('en-IN')} credits`;
 
   const submitBtn = document.getElementById('btn-submit-campaign-saas');
 
@@ -3323,12 +3351,12 @@ function updateCostCalculator() {
     }
   } else if (afterBal < 0) {
     afterBalEl.style.color = 'var(--danger)';
-    afterBalEl.innerHTML = `${afterBal.toLocaleString()} credits <span style="font-size:0.75rem;font-weight:700;margin-left:4px;color:var(--danger);">(Insufficient Balance)</span><div style="margin-top:6px;"><a href="javascript:void(0)" onclick="switchView('view-billing')" style="color:var(--primary);font-weight:600;font-size:0.75rem;text-decoration:underline;">Top up credits &rarr;</a></div>`;
+    afterBalEl.innerHTML = `${afterBal.toLocaleString('en-IN')} credits <span style="font-size:0.75rem;font-weight:700;margin-left:4px;color:var(--danger);">(Insufficient Balance)</span><div style="margin-top:6px;"><a href="javascript:void(0)" onclick="switchView('view-billing')" style="color:var(--primary);font-weight:600;font-size:0.75rem;text-decoration:underline;">Top up credits &rarr;</a></div>`;
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.style.opacity = '0.65';
       submitBtn.style.cursor = 'not-allowed';
-      submitBtn.innerHTML = `<i data-lucide="alert-circle" style="width:18px;height:18px;margin-right:6px;"></i> Insufficient Credits (${currentBal.toLocaleString()} / ${count.toLocaleString()} required)`;
+      submitBtn.innerHTML = `<i data-lucide="alert-circle" style="width:18px;height:18px;margin-right:6px;"></i> Insufficient Credits (${currentBal.toLocaleString('en-IN')} / ${count.toLocaleString('en-IN')} required)`;
     }
   } else {
     afterBalEl.style.color = 'var(--success)';
@@ -3343,7 +3371,7 @@ function updateCostCalculator() {
         submitBtn.style.opacity = '1';
         submitBtn.style.cursor = 'pointer';
         const proxyPrefix = (target && target.id !== currentUser.id) ? `For ${target.email}: ` : '';
-        submitBtn.innerHTML = `<i data-lucide="rocket" style="width:18px;height:18px;margin-right:6px;"></i> ${proxyPrefix}Launch Campaign (${count.toLocaleString()} Recipients)`;
+        submitBtn.innerHTML = `<i data-lucide="rocket" style="width:18px;height:18px;margin-right:6px;"></i> ${proxyPrefix}Launch Campaign (${count.toLocaleString('en-IN')} Recipients)`;
       }
     }
   }
@@ -3523,7 +3551,7 @@ btnSubmitCampaignSaas.addEventListener('click', async () => {
   }
 
   btnSubmitCampaignSaas.disabled = true;
-  btnSubmitCampaignSaas.innerHTML = `<i data-lucide="loader-2" class="spin" style="width:16px;height:16px;margin-right:6px;"></i> Dispatching ${validNumbers.length.toLocaleString()} Recipients...`;
+  btnSubmitCampaignSaas.innerHTML = `<i data-lucide="loader-2" class="spin" style="width:16px;height:16px;margin-right:6px;"></i> Dispatching ${validNumbers.length.toLocaleString('en-IN')} Recipients...`;
   if (window.lucide) lucide.createIcons();
 
   const formData = new FormData();
@@ -3546,9 +3574,10 @@ btnSubmitCampaignSaas.addEventListener('click', async () => {
   if (uploadedDP && uploadedDP.file) {
     formData.append('dp_file', uploadedDP.file);
   }
-  // Only append gallery images, video, or PDF for regular DP broadcast routes
-  if (selectedCampaignType === 'dp') {
-    for (let i = 0; i < 4; i++) {
+  // Gallery images, video, PDF: DP campaign (4 images) and Normal WhatsApp (3 images)
+  if (selectedCampaignType === 'dp' || selectedCampaignType === 'normal') {
+    const maxImgs = selectedCampaignType === 'normal' ? 3 : 4;
+    for (let i = 0; i < maxImgs; i++) {
       if (uploadedImages[i] && uploadedImages[i].file) {
         formData.append(`image_${i + 1}`, uploadedImages[i].file);
       }
@@ -3922,7 +3951,7 @@ window.renderAdminRemindersList = function() {
             </div>
             <div style="display:flex;align-items:center;gap:12px;font-size:0.7rem;color:var(--slate-400);">
               <span><i data-lucide="clock" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> ${schedDateFormatted}</span>
-              ${r.total_numbers ? `<span><i data-lucide="users" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> ${Number(r.total_numbers).toLocaleString()} contacts</span>` : ''}
+              ${r.total_numbers ? `<span><i data-lucide="users" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> ${Number(r.total_numbers).toLocaleString('en-IN')} contacts</span>` : ''}
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
@@ -4105,7 +4134,7 @@ function triggerDesktopNotification(alert) {
 function formatCampaignAlertChannel(campaignType, channelType) {
   const normType = String(campaignType || '').toLowerCase().trim();
   const normChan = String(channelType || '').toLowerCase().trim();
-  if (normChan === 'sms' || normType === 'gsm_sms') return 'GSM Bulk SMS';
+  if (normChan === 'sms' || normType === 'gsm_sms') return 'Bulk SMS';
   if (normType === 'normal' || normType === 'normal_text') return 'WhatsApp Text';
   if (normType === 'dp' || normType === 'dp_media') return 'WhatsApp DP';
   if (normType === 'cta' || normType === 'cta_buttons') return 'WhatsApp CTA';
@@ -4592,6 +4621,36 @@ async function loadPendingApprovalsCount() {
   } catch (_) {}
 }
 
+
+// ---- UX Phase 1: Get Started checklist ----
+window.dismissGetStarted = function() {
+  try { localStorage.setItem('ms_get_started_dismissed', '1'); } catch (e) {}
+  const card = document.getElementById('get-started-card');
+  if (card) card.style.display = 'none';
+};
+function renderGetStartedChecklist(role, kpi) {
+  const card = document.getElementById('get-started-card');
+  const stepsEl = document.getElementById('get-started-steps');
+  if (!card || !stepsEl || !currentUser || role === 'admin') { if (card) card.style.display = 'none'; return; }
+  let dismissed = false;
+  try { dismissed = localStorage.getItem('ms_get_started_dismissed') === '1'; } catch (e) {}
+  if (dismissed) { card.style.display = 'none'; return; }
+  const campaigns = Number(kpi.my_campaigns || kpi.client_campaigns || (allCampaigns ? allCampaigns.length : 0) || 0);
+  const balance = Number(kpi.domestic_balance || kpi.reseller_domestic_stock || 0) + Number(kpi.intl_balance || kpi.reseller_intl_stock || 0);
+  const steps = [];
+  if (role === 'reseller') steps.push({ label: 'Apna brand set karo', hint: 'Logo, naam, rang', view: 'view-branding', done: Boolean(currentUser.brand_name || currentUser.companyName) });
+  steps.push({ label: 'Contacts add karo', hint: 'CSV/Excel se import', view: 'view-contacts', done: Number(kpi.total_recipients || 0) > 0 });
+  steps.push({ label: 'Pehla campaign bhejo', hint: 'WhatsApp ya SMS', view: 'view-new-campaign', done: campaigns > 0 });
+  steps.push({ label: 'Credits top-up karo', hint: 'Payment + UTR', view: 'view-billing', done: balance > 0 });
+  if (steps.every(s => s.done)) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  stepsEl.innerHTML = steps.map((s, i) => `
+    <button type="button" onclick="switchView('${s.view}')" style="text-align:left;background:${s.done ? '#f0fdf4' : '#f8fafc'};border:1.5px solid ${s.done ? '#86efac' : '#e2e8f0'};border-radius:10px;padding:12px;cursor:pointer;">
+      <div style="font-weight:700;font-size:0.88rem;color:#0f172a;">${s.done ? '✓' : (i + 1) + '.'} ${s.label}</div>
+      <div style="font-size:0.76rem;color:#64748b;margin-top:2px;">${s.done ? 'Ho gaya' : s.hint}</div>
+    </button>`).join('');
+}
+
 async function refreshDashboardMetrics() {
   if (!currentUser) return;
   const role = (currentUser.is_team_member && currentUser.parent_role) ? currentUser.parent_role : (currentUser.role || 'user');
@@ -4683,7 +4742,7 @@ async function refreshDashboardMetrics() {
 
       if (card3Title) card3Title.textContent = 'Reseller Wallet Balance';
       if (card3Val) window.animateCountUp(card3Val, kpi.reseller_domestic_stock || 0);
-      if (card3Sub) card3Sub.textContent = `Available stock (Intl: ${Number(kpi.reseller_intl_stock || 0).toLocaleString()})`;
+      if (card3Sub) card3Sub.textContent = `Available stock (Intl: ${Number(kpi.reseller_intl_stock || 0).toLocaleString('en-IN')})`;
       if (card3Box) card3Box.innerHTML = '<i data-lucide="coins" style="width:24px;height:24px;"></i>';
 
       if (card4Title) card4Title.textContent = 'Credits in Circulation';
@@ -4712,17 +4771,18 @@ async function refreshDashboardMetrics() {
 
       if (card3Title) card3Title.textContent = 'Delivery Success Rate';
       if (card3Val) card3Val.textContent = deliveryPct;
-      if (card3Sub) card3Sub.textContent = totalProcessed > 0 ? `${totalDelivered.toLocaleString()} delivered` : 'Verified delivery report ratio';
+      if (card3Sub) card3Sub.textContent = totalProcessed > 0 ? `${totalDelivered.toLocaleString('en-IN')} delivered` : 'Verified delivery report ratio';
       if (card3Box) card3Box.innerHTML = '<i data-lucide="trending-up" style="width:24px;height:24px;"></i>';
 
       const domBal = Number(kpi.domestic_balance || 0);
       const intlBal = Number(kpi.intl_balance || 0);
       if (card4Title) card4Title.textContent = 'Total Available Wallet';
       if (card4Val) window.animateCountUp(card4Val, domBal);
-      if (card4Sub) card4Sub.textContent = `Dom: ${domBal.toLocaleString()} · Intl: ${intlBal.toLocaleString()}`;
+      if (card4Sub) card4Sub.textContent = `Dom: ${domBal.toLocaleString('en-IN')} · Intl: ${intlBal.toLocaleString('en-IN')}`;
       if (card4Box) card4Box.innerHTML = '<i data-lucide="wallet" style="width:24px;height:24px;"></i>';
     }
 
+    renderGetStartedChecklist(role, kpi);
     if (window.lucide) lucide.createIcons();
 
     // Render charts with atomic KPI values & ordered timeline campaigns
@@ -4840,12 +4900,12 @@ function renderDashboardCharts(campaigns, kpi) {
       const processedTotal = delivered + failed;
       const delRate = processedTotal > 0 ? ((delivered / processedTotal) * 100).toFixed(1) + '%' : '—';
       summaryEl.innerHTML = `
-        <span style="color:#10b981;font-weight:700;">● ${delivered.toLocaleString()} Delivered (${delRate})</span>
+        <span style="color:#10b981;font-weight:700;">● ${delivered.toLocaleString('en-IN')} Delivered (${delRate})</span>
         <span style="color:#cbd5e1;margin:0 4px;">•</span>
-        <span style="color:#3b82f6;font-weight:700;">● ${pending.toLocaleString()} Queue</span>
+        <span style="color:#3b82f6;font-weight:700;">● ${pending.toLocaleString('en-IN')} Queue</span>
         <span style="color:#cbd5e1;margin:0 4px;">•</span>
-        <span style="color:#ef4444;font-weight:700;">● ${failed.toLocaleString()} Failed</span>
-        ${rejected > 0 ? `<span style="color:#cbd5e1;margin:0 4px;">•</span><span style="color:#64748b;">● ${rejected.toLocaleString()} Cancelled</span>` : ''}
+        <span style="color:#ef4444;font-weight:700;">● ${failed.toLocaleString('en-IN')} Failed</span>
+        ${rejected > 0 ? `<span style="color:#cbd5e1;margin:0 4px;">•</span><span style="color:#64748b;">● ${rejected.toLocaleString('en-IN')} Cancelled</span>` : ''}
       `;
     } else {
       summaryEl.innerHTML = `<span style="color:#94a3b8;font-weight:500;">No message volume recorded yet</span>`;
@@ -5004,7 +5064,7 @@ function renderRecentDashboardCampaigns(campaigns) {
             ${c.destination === 'international' ? 'Intl' : 'Dom'} · ${channelLabel}
           </span>
         </td>
-        <td><strong>${(c.total_numbers || 0).toLocaleString()}</strong></td>
+        <td><strong>${(c.total_numbers || 0).toLocaleString('en-IN')}</strong></td>
         <td>${getStatusBadge(c.status)}</td>
         <td>
           <div style="display:flex;justify-content:flex-end;gap:6px;">
@@ -5584,13 +5644,13 @@ function renderCampaignsTable() {
         <div class="empty-state-box">
           <div class="empty-state-icon" style="background:#eff6ff;color:#4f46e5;"><i data-lucide="radio" style="width:26px;height:26px;"></i></div>
           <div class="empty-state-title" style="font-weight:800;font-size:1.05rem;">No Campaigns Created Yet</div>
-          <div class="empty-state-desc">You haven't launched any broadcast campaigns yet. Create your first WhatsApp campaign or GSM Bulk SMS broadcast.</div>
+          <div class="empty-state-desc">You haven't launched any campaign campaigns yet. Create your first WhatsApp campaign or Bulk SMS campaign.</div>
           <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap;">
             <button type="button" class="btn-action btn-action-primary" onclick="switchView('view-new-campaign')" style="background:#16a34a;">
               <i data-lucide="plus-circle" style="width:14px;height:14px;"></i> New WhatsApp Campaign
             </button>
             <button type="button" class="btn-action btn-action-primary" onclick="switchView('view-sms-new')" style="background:#4f46e5;">
-              <i data-lucide="send" style="width:14px;height:14px;"></i> New Bulk SMS Broadcast
+              <i data-lucide="send" style="width:14px;height:14px;"></i> New Bulk SMS Campaign
             </button>
           </div>
         </div>
@@ -5694,13 +5754,13 @@ function renderCampaignsTable() {
             <div class="dual-progress-failed" style="width:${failPct}%;"></div>
           </div>
           <div class="dual-progress-labels">
-            <span style="color:#059669;font-weight:700;">${delivered.toLocaleString()} delivered (${delPct}%)</span>
-            <span style="color:${failed > 0 ? '#dc2626' : 'var(--slate-400)'};">${failed > 0 ? `${failed.toLocaleString()} failed` : ''}</span>
+            <span style="color:#059669;font-weight:700;">${delivered.toLocaleString('en-IN')} delivered (${delPct}%)</span>
+            <span style="color:${failed > 0 ? '#dc2626' : 'var(--slate-400)'};">${failed > 0 ? `${failed.toLocaleString('en-IN')} failed` : ''}</span>
           </div>
         </div>
       `;
     } else if (c.status === 'Completed') {
-      progressHTML = `<span class="status-badge" style="background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;font-size:0.75rem;"><i data-lucide="send" style="width:12px;height:12px;"></i> Dispatched • Awaiting DLR</span>`;
+      progressHTML = `<span class="status-badge" style="background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;font-size:0.75rem;"><i data-lucide="send" style="width:12px;height:12px;"></i> Dispatched • waiting for delivery report</span>`;
     } else if (c.status === 'Approved') {
       progressHTML = `<span class="status-badge badge-approved" style="font-size:0.75rem;"><i data-lucide="check-circle" style="width:12px;height:12px;"></i> In Dispatch Queue</span>`;
     } else if (c.status === 'Rejected') {
@@ -5842,7 +5902,7 @@ function renderCampaignsTable() {
     const channelBadgeHtml = isSmsCamp ? `
       <div>
         <span style="background:#eff6ff;color:#1d4ed8;padding:2px 8px;border-radius:12px;font-size:0.72rem;font-weight:700;border:1px solid #bfdbfe;display:inline-flex;align-items:center;gap:3px;">
-          <i data-lucide="radio" style="width:11px;height:11px;"></i> GSM Bulk SMS
+          <i data-lucide="radio" style="width:11px;height:11px;"></i> Bulk SMS
         </span>
       </div>
       <div style="font-size:0.72rem;font-weight:600;color:var(--slate-500);text-transform:uppercase;margin-top:2px;">
@@ -5902,7 +5962,7 @@ function renderCampaignsTable() {
             return '';
           })()}
         </td>
-        <td style="min-width:90px;white-space:nowrap;text-align:right;"><strong>${(c.total_numbers || 0).toLocaleString()}</strong></td>
+        <td style="min-width:90px;white-space:nowrap;text-align:right;"><strong>${(c.total_numbers || 0).toLocaleString('en-IN')}</strong></td>
         <td style="min-width:170px;">${progressHTML}</td>
         <td style="min-width:110px;white-space:nowrap;">${statusBadgeHTML}</td>
         <td style="min-width:120px;white-space:nowrap;text-align:center;">
@@ -6096,7 +6156,7 @@ async function loadCampaignNotes(campaignId) {
   try {
     const notes = await apiFetch(`/campaigns/${campaignId}/notes`);
     detailCampaignNotesList.innerHTML = notes.length 
-      ? notes.map(note => `<div style="padding:7px 0;border-bottom:1px solid #fde68a;"><strong>${escapeHtml(note.author_email || 'Operator')}</strong> · ${new Date(note.created_at).toLocaleString()}<br>${escapeHtml(note.note)}${note.external_reference ? `<br><span style="color:#92400e;">Ref: ${escapeHtml(note.external_reference)}</span>` : ''}</div>`).join('') 
+      ? notes.map(note => `<div style="padding:7px 0;border-bottom:1px solid #fde68a;"><strong>${escapeHtml(note.author_email || 'Operator')}</strong> · ${new Date(note.created_at).toLocaleString('en-IN')}<br>${escapeHtml(note.note)}${note.external_reference ? `<br><span style="color:#92400e;">Ref: ${escapeHtml(note.external_reference)}</span>` : ''}</div>`).join('') 
       : '<span style="color:var(--slate-500);">No manual notes yet.</span>';
   } catch (err) {
     detailCampaignNotesList.innerHTML = `<span style="color:#ef4444;">Failed to load notes: ${escapeHtml(err.message)}</span>`;
@@ -6211,7 +6271,7 @@ window.openCampaignDetailModal = async function(campaignId) {
     const isOwnNumber = (c.channel_type === 'own_number' || c.campaign_type === 'own_number' || (c.replies_count && c.replies_count > 0));
 
     detailCampTitle.textContent = c.title || `Campaign #${c.id}`;
-    detailCampSub.textContent = `ID: #${c.id} • Created: ${new Date(c.created_at).toLocaleString()} • Owner: ${c.owner_email}`;
+    detailCampSub.textContent = `ID: #${c.id} • Created: ${new Date(c.created_at).toLocaleString('en-IN')} • Owner: ${c.owner_email}`;
     detailCampText.textContent = c.message_text;
 
     // Display Configured CTA Buttons in Detail Modal
@@ -6260,7 +6320,7 @@ window.openCampaignDetailModal = async function(campaignId) {
         statusBadgeEl.style.background = '#e0f2fe';
         statusBadgeEl.style.color = '#0369a1';
         statusBadgeEl.style.border = '1px solid #bae6fd';
-        statusBadgeEl.innerHTML = '<i data-lucide="send" style="width:12px;height:12px;"></i> Dispatched • Awaiting DLR';
+        statusBadgeEl.innerHTML = '<i data-lucide="send" style="width:12px;height:12px;"></i> Dispatched • waiting for delivery report';
       } else if (c.status === 'Report Updated') {
         statusBadgeEl.className = 'status-badge badge-updated';
         statusBadgeEl.innerHTML = '<i data-lucide="check-check" style="width:12px;height:12px;"></i> Report Reconciled';
@@ -6288,13 +6348,13 @@ window.openCampaignDetailModal = async function(campaignId) {
         if (isUserCancelled) {
           if (detailRejectionTitle) detailRejectionTitle.textContent = 'Campaign Cancelled by Account Owner';
           if (detailRejectionReason) {
-            detailRejectionReason.innerHTML = `This campaign was cancelled voluntarily by the account owner prior to dispatch. <strong>100% of the deducted credits (${(c.total_numbers || 0).toLocaleString()}) have been restored</strong> to your wallet balance.`;
+            detailRejectionReason.innerHTML = `This campaign was cancelled voluntarily by the account owner prior to dispatch. <strong>100% of the deducted credits (${(c.total_numbers || 0).toLocaleString('en-IN')}) have been restored</strong> to your wallet balance.`;
           }
         } else {
           if (detailRejectionTitle) detailRejectionTitle.textContent = 'Campaign Rejected by Platform Compliance';
           const reasonText = c.rejection_reason ? escapeHtml(c.rejection_reason) : 'Content or destination policy restriction flagged during compliance review.';
           if (detailRejectionReason) {
-            detailRejectionReason.innerHTML = `<strong>Reason:</strong> ${reasonText}<br><span style="display:inline-block;margin-top:5px;font-size:0.78rem;color:#991b1b;">100% of the deducted credits (${(c.total_numbers || 0).toLocaleString()}) were automatically refunded to the user wallet.</span>`;
+            detailRejectionReason.innerHTML = `<strong>Reason:</strong> ${reasonText}<br><span style="display:inline-block;margin-top:5px;font-size:0.78rem;color:#991b1b;">100% of the deducted credits (${(c.total_numbers || 0).toLocaleString('en-IN')}) were automatically refunded to the user wallet.</span>`;
           }
         }
       } else {
@@ -6367,7 +6427,7 @@ window.openCampaignDetailModal = async function(campaignId) {
       }
     }
 
-    detailCountTotal.textContent = (c.total_numbers || 0).toLocaleString();
+    detailCountTotal.textContent = (c.total_numbers || 0).toLocaleString('en-IN');
 
     const isCompleted = c.status === 'Completed';
     const isReportReconciled = c.status === 'Report Updated' || Boolean(c.report_processed_at);
@@ -6394,11 +6454,11 @@ window.openCampaignDetailModal = async function(campaignId) {
         kpiDeliveredIcon.setAttribute('data-lucide', 'send');
         kpiDeliveredIcon.style.color = '#0284c7';
       }
-      detailCountDelivered.textContent = (c.total_numbers || 0).toLocaleString();
+      detailCountDelivered.textContent = (c.total_numbers || 0).toLocaleString('en-IN');
       detailCountDelivered.style.color = '#0369a1';
 
       if (kpiFailedLabel) {
-        kpiFailedLabel.textContent = 'CARRIER DLR STATUS';
+        kpiFailedLabel.textContent = 'DELIVERY STATUS';
         kpiFailedLabel.style.color = '#4f46e5';
       }
       if (kpiFailedCard) {
@@ -6409,12 +6469,12 @@ window.openCampaignDetailModal = async function(campaignId) {
         kpiFailedIcon.setAttribute('data-lucide', 'clock');
         kpiFailedIcon.style.color = '#6366f1';
       }
-      detailCountFailed.innerHTML = '<span style="font-size:0.92rem;font-weight:700;color:#4f46e5;display:inline-flex;align-items:center;gap:5px;"><i data-lucide="radio" style="width:13px;height:13px;animation:pulseSubtle 1.8s infinite;"></i> In Transit (Awaiting DLR)</span>';
+      detailCountFailed.innerHTML = '<span style="font-size:0.92rem;font-weight:700;color:#4f46e5;display:inline-flex;align-items:center;gap:5px;"><i data-lucide="radio" style="width:13px;height:13px;animation:pulseSubtle 1.8s infinite;"></i> In Transit (waiting for delivery report)</span>';
 
       if (dlrBanner) {
         dlrBanner.style.display = 'flex';
         if (dlrText) {
-          dlrText.innerHTML = `All <strong>${(c.total_numbers || 0).toLocaleString()}</strong> messages have been transmitted to telecom operator queues. Detailed carrier delivery receipts (DLR) typically sync within 2-4 hours.`;
+          dlrText.innerHTML = `All <strong>${(c.total_numbers || 0).toLocaleString('en-IN')}</strong> messages have been transmitted to telecom operator queues. Detailed carrier delivery receipts (DLR) typically sync within 2-4 hours.`;
         }
       }
     } else {
@@ -6430,7 +6490,7 @@ window.openCampaignDetailModal = async function(campaignId) {
         kpiDeliveredIcon.setAttribute('data-lucide', 'check-circle-2');
         kpiDeliveredIcon.style.color = '#16a34a';
       }
-      detailCountDelivered.textContent = (c.delivered_count || 0).toLocaleString();
+      detailCountDelivered.textContent = (c.delivered_count || 0).toLocaleString('en-IN');
       detailCountDelivered.style.color = '#15803d';
 
       if (kpiFailedLabel) {
@@ -6449,7 +6509,7 @@ window.openCampaignDetailModal = async function(campaignId) {
         kpiFailedIcon.setAttribute('data-lucide', 'alert-octagon');
         kpiFailedIcon.style.color = '#ef4444';
       }
-      detailCountFailed.textContent = (c.failed_count || 0).toLocaleString();
+      detailCountFailed.textContent = (c.failed_count || 0).toLocaleString('en-IN');
       detailCountFailed.style.color = '#dc2626';
 
       if (dlrBanner) dlrBanner.style.display = 'none';
@@ -6562,7 +6622,7 @@ window.openCampaignDetailModal = async function(campaignId) {
     if (limitNoteEl) {
       if (c.total_numbers > data.recipients.length) {
         limitNoteEl.style.display = 'flex';
-        limitNoteEl.innerHTML = `<i data-lucide="info" style="width:13px;height:13px;color:var(--primary);flex-shrink:0;"></i> <span>Showing preview of first <strong>${data.recipients.length}</strong> recipients of <strong>${(c.total_numbers || 0).toLocaleString()}</strong>. Use <strong>Export Numbers</strong> above to download the full verified list.</span>`;
+        limitNoteEl.innerHTML = `<i data-lucide="info" style="width:13px;height:13px;color:var(--primary);flex-shrink:0;"></i> <span>Showing preview of first <strong>${data.recipients.length}</strong> recipients of <strong>${(c.total_numbers || 0).toLocaleString('en-IN')}</strong>. Use <strong>Export Numbers</strong> above to download the full verified list.</span>`;
       } else {
         limitNoteEl.style.display = 'none';
         limitNoteEl.innerHTML = '';
@@ -6616,13 +6676,13 @@ window.openCampaignDetailModal = async function(campaignId) {
         repliesSection.style.display = 'block';
 
         const repliesCount = Number(c.replies_count || 0);
-        if (repliesCountKpi) repliesCountKpi.textContent = repliesCount.toLocaleString();
+        if (repliesCountKpi) repliesCountKpi.textContent = repliesCount.toLocaleString('en-IN');
         if (repliesRateKpi) {
           const rate = c.total_numbers ? ((repliesCount / c.total_numbers) * 100).toFixed(1) : '0.0';
           repliesRateKpi.textContent = `${rate}%`;
         }
         if (repliesUpdatedKpi) {
-          repliesUpdatedKpi.textContent = c.replies_updated_at ? new Date(c.replies_updated_at).toLocaleString() : 'Not uploaded yet';
+          repliesUpdatedKpi.textContent = c.replies_updated_at ? new Date(c.replies_updated_at).toLocaleString('en-IN') : 'Not uploaded yet';
         }
 
         // Admin upload button
@@ -6990,8 +7050,8 @@ function renderUsersTable() {
     const domTotal = (u.credits_gsm_sms_domestic||0) + (u.credits_normal_domestic||0) + (u.credits_dp_domestic||0) + (u.credits_cta_domestic||0) + (u.credits_dp_cta_domestic||0) + (u.credits_own_number_domestic||0);
     const intlTotal = (u.credits_gsm_sms_international||0) + (u.credits_normal_international||0) + (u.credits_dp_international||0) + (u.credits_cta_international||0) + (u.credits_dp_cta_international||0) + (u.credits_own_number_international||0);
 
-    const domBreakdown = `GSM SMS: ${(u.credits_gsm_sms_domestic||0).toLocaleString()} • WA Text: ${(u.credits_normal_domestic||0).toLocaleString()} • DP: ${(u.credits_dp_domestic||0).toLocaleString()} • CTA: ${(u.credits_cta_domestic||0).toLocaleString()} • Own: ${(u.credits_own_number_domestic||0).toLocaleString()}`;
-    const intlBreakdown = `GSM SMS: ${(u.credits_gsm_sms_international||0).toLocaleString()} • WA Text: ${(u.credits_normal_international||0).toLocaleString()} • DP: ${(u.credits_dp_international||0).toLocaleString()} • CTA: ${(u.credits_cta_international||0).toLocaleString()} • Own: ${(u.credits_own_number_international||0).toLocaleString()}`;
+    const domBreakdown = `GSM SMS: ${(u.credits_gsm_sms_domestic||0).toLocaleString('en-IN')} • WA Text: ${(u.credits_normal_domestic||0).toLocaleString('en-IN')} • DP: ${(u.credits_dp_domestic||0).toLocaleString('en-IN')} • CTA: ${(u.credits_cta_domestic||0).toLocaleString('en-IN')} • Own: ${(u.credits_own_number_domestic||0).toLocaleString('en-IN')}`;
+    const intlBreakdown = `GSM SMS: ${(u.credits_gsm_sms_international||0).toLocaleString('en-IN')} • WA Text: ${(u.credits_normal_international||0).toLocaleString('en-IN')} • DP: ${(u.credits_dp_international||0).toLocaleString('en-IN')} • CTA: ${(u.credits_cta_international||0).toLocaleString('en-IN')} • Own: ${(u.credits_own_number_international||0).toLocaleString('en-IN')}`;
 
     // Col 1: User & Account
     const initial = escapeHtml(u.email ? u.email.charAt(0).toUpperCase() : 'U');
@@ -7137,7 +7197,7 @@ function renderUsersTable() {
           <div style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-wrap:nowrap;">
             <div class="credit-pill credit-pill-primary" title="${domBreakdown}" style="cursor:help;white-space:nowrap !important;flex-shrink:0;">
               <i data-lucide="map-pin" style="width:12px;height:12px;flex-shrink:0;"></i>
-              <span style="font-weight:700;white-space:nowrap !important;">${domTotal.toLocaleString()}</span>
+              <span style="font-weight:700;white-space:nowrap !important;">${domTotal.toLocaleString('en-IN')}</span>
             </div>
             ${domTotal <= 0 
               ? '<span class="badge" style="background:rgba(239,68,68,0.12);color:#dc2626;border:1px solid rgba(239,68,68,0.3);font-size:10px;font-weight:700;padding:2px 6px;border-radius:9999px;white-space:nowrap !important;flex-shrink:0;" title="Zero domestic credits balance">⚠️ Empty</span>' 
@@ -7152,7 +7212,7 @@ function renderUsersTable() {
         <td style="padding:10px 14px;white-space:nowrap;">
           <div class="credit-pill credit-pill-intl" title="${intlBreakdown}" style="cursor:help;white-space:nowrap !important;flex-shrink:0;">
             <i data-lucide="globe" style="width:12px;height:12px;flex-shrink:0;"></i>
-            <span style="font-weight:700;white-space:nowrap !important;">${intlTotal.toLocaleString()}</span>
+            <span style="font-weight:700;white-space:nowrap !important;">${intlTotal.toLocaleString('en-IN')}</span>
           </div>
         </td>
         <td style="padding:10px 14px;white-space:nowrap;">
@@ -7253,7 +7313,7 @@ async function loadPasswordResetRequests() {
     }
     if (card) card.style.display = 'block';
     tbody.innerHTML = requests.map(request => `<tr>
-      <td>${new Date(request.requested_at).toLocaleString()}</td>
+      <td>${new Date(request.requested_at).toLocaleString('en-IN')}</td>
       <td><strong>${escapeHtml(request.full_name || request.email)}</strong><div style="font-size:0.75rem;color:var(--slate-500);">${escapeHtml(request.email)}</div></td>
       <td>${escapeHtml(request.company_name || '—')}</td>
       <td style="text-align:right;"><div style="display:inline-flex;gap:6px;justify-content:flex-end;"><button class="btn-action btn-action-primary" onclick="openResetPasswordModal(${Number(request.user_id)}, '', ${Number(request.id)})">Verify & reset</button><button class="btn-action btn-action-danger" onclick="rejectPasswordResetRequest(${Number(request.id)})">Reject</button></div></td>
@@ -8107,7 +8167,7 @@ window.calculateAllocKhata = function() {
   const due = Math.max(0, Math.round((grossTotal - received) * 100) / 100);
 
   const calcCr = document.getElementById('alloc-calc-credits');
-  if (calcCr) calcCr.textContent = totalCredits.toLocaleString();
+  if (calcCr) calcCr.textContent = totalCredits.toLocaleString('en-IN');
   const calcRec = document.getElementById('alloc-calc-received');
   if (calcRec) calcRec.textContent = `₹${received.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const calcBaki = document.getElementById('alloc-calc-baki');
@@ -8500,10 +8560,10 @@ if (reportDropzone) {
       const delivEl = document.getElementById('report-prog-deliv-val');
       const failEl = document.getElementById('report-prog-fail-val');
       const statCount = document.getElementById('report-progress-stat-count');
-      if (targetEl) targetEl.textContent = Number(targetScope).toLocaleString();
-      if (delivEl) delivEl.textContent = Number(res.projectedDelivered || 0).toLocaleString();
-      if (failEl) failEl.textContent = Number(res.projectedFailed || 0).toLocaleString();
-      if (statCount) statCount.textContent = `Target: ${Number(targetScope).toLocaleString()} rows`;
+      if (targetEl) targetEl.textContent = Number(targetScope).toLocaleString('en-IN');
+      if (delivEl) delivEl.textContent = Number(res.projectedDelivered || 0).toLocaleString('en-IN');
+      if (failEl) failEl.textContent = Number(res.projectedFailed || 0).toLocaleString('en-IN');
+      if (statCount) statCount.textContent = `Target: ${Number(targetScope).toLocaleString('en-IN')} rows`;
 
       const matchBadgeColor = res.matchRate >= 80 ? '#15803d' : (res.matchRate >= 50 ? '#b45309' : '#b91c1c');
       const matchBadgeBg = res.matchRate >= 80 ? '#ecfdf5' : (res.matchRate >= 50 ? '#fffbeb' : '#fef2f2');
@@ -8528,14 +8588,14 @@ if (reportDropzone) {
       if (res.isRevision) {
         const delta = res.deltaFailed || 0;
         if (delta > 0) {
-          walletImpactHtml = `<span style="color:#0284c7;font-weight:700;">+${delta.toLocaleString()} credits will be refunded (additional failed)</span>`;
+          walletImpactHtml = `<span style="color:#0284c7;font-weight:700;">+${delta.toLocaleString('en-IN')} credits will be refunded (additional failed)</span>`;
         } else if (delta < 0) {
-          walletImpactHtml = `<span style="color:#b91c1c;font-weight:700;">-${Math.abs(delta).toLocaleString()} credits will be debited back (recovered delivery)</span>`;
+          walletImpactHtml = `<span style="color:#b91c1c;font-weight:700;">-${Math.abs(delta).toLocaleString('en-IN')} credits will be debited back (recovered delivery)</span>`;
         } else {
           walletImpactHtml = `<span style="color:#15803d;font-weight:700;">0 credit change (failed count unchanged)</span>`;
         }
       } else {
-        walletImpactHtml = `<span style="color:#0284c7;font-weight:700;">${res.projectedFailed.toLocaleString()} credits will be auto-refunded to wallet</span>`;
+        walletImpactHtml = `<span style="color:#0284c7;font-weight:700;">${res.projectedFailed.toLocaleString('en-IN')} credits will be auto-refunded to wallet</span>`;
       }
 
       if (previewBox) {
@@ -8550,19 +8610,19 @@ if (reportDropzone) {
           <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:8px;font-size:0.78rem;">
             <div style="background:#f8fafc;padding:8px 10px;border-radius:6px;border:1px solid #e2e8f0;">
               <span style="color:#64748b;">Campaign Target:</span>
-              <div style="font-size:0.95rem;font-weight:800;color:#0f172a;">${res.totalCampaignNumbers.toLocaleString()}</div>
+              <div style="font-size:0.95rem;font-weight:800;color:#0f172a;">${res.totalCampaignNumbers.toLocaleString('en-IN')}</div>
             </div>
             <div style="background:#f8fafc;padding:8px 10px;border-radius:6px;border:1px solid #e2e8f0;">
               <span style="color:#64748b;">Report File Rows:</span>
-              <div style="font-size:0.95rem;font-weight:800;color:#0f172a;">${res.fileTotalRows.toLocaleString()}</div>
+              <div style="font-size:0.95rem;font-weight:800;color:#0f172a;">${res.fileTotalRows.toLocaleString('en-IN')}</div>
             </div>
             <div style="background:#ecfdf5;padding:8px 10px;border-radius:6px;border:1px solid #bbf7d0;">
               <span style="color:#166534;">Projected Delivered:</span>
-              <div style="font-size:0.95rem;font-weight:800;color:#15803d;">${res.projectedDelivered.toLocaleString()}</div>
+              <div style="font-size:0.95rem;font-weight:800;color:#15803d;">${res.projectedDelivered.toLocaleString('en-IN')}</div>
             </div>
             <div style="background:#fef2f2;padding:8px 10px;border-radius:6px;border:1px solid #fecaca;">
               <span style="color:#991b1b;">Projected Failed:</span>
-              <div style="font-size:0.95rem;font-weight:800;color:#b91c1c;">${res.projectedFailed.toLocaleString()}</div>
+              <div style="font-size:0.95rem;font-weight:800;color:#b91c1c;">${res.projectedFailed.toLocaleString('en-IN')}</div>
             </div>
           </div>
 
@@ -8711,7 +8771,7 @@ if (btnModalProcessReport) {
           updateProgressUI(
             simulatedPct,
             'Ledger Settlement & Auto-Refund...',
-            `Auditing failed dispatches (${totalFailed.toLocaleString()} numbers) & adjusting user credit balance...`
+            `Auditing failed dispatches (${totalFailed.toLocaleString('en-IN')} numbers) & adjusting user credit balance...`
           );
           if (currentSimStep === 16) {
             setReportStageStatus(3, 'completed');
@@ -8759,11 +8819,11 @@ if (btnModalProcessReport) {
             const successTitle = document.getElementById('report-success-title');
             const successDesc = document.getElementById('report-success-message');
 
-            if (delivVal) delivVal.textContent = Number(res.deliveredCount || totalDelivered).toLocaleString();
-            if (failVal) failVal.textContent = Number(res.failedCount || totalFailed).toLocaleString();
+            if (delivVal) delivVal.textContent = Number(res.deliveredCount || totalDelivered).toLocaleString('en-IN');
+            if (failVal) failVal.textContent = Number(res.failedCount || totalFailed).toLocaleString('en-IN');
             if (refundVal) {
               const refAmt = res.refundedCredits !== undefined ? res.refundedCredits : totalFailed;
-              refundVal.textContent = refAmt > 0 ? `+${refAmt.toLocaleString()} Credits` : (refAmt < 0 ? `-${Math.abs(refAmt).toLocaleString()} Credits` : `0 Credits`);
+              refundVal.textContent = refAmt > 0 ? `+${refAmt.toLocaleString('en-IN')} Credits` : (refAmt < 0 ? `-${Math.abs(refAmt).toLocaleString('en-IN')} Credits` : `0 Credits`);
             }
             if (successTitle) successTitle.textContent = isRevision ? 'Delivery Report Revised Successfully!' : 'Reconciliation Completed Successfully!';
             if (successDesc) successDesc.textContent = res.message || 'All campaign delivery metrics have been reconciled and wallet ledger updated.';
@@ -8772,12 +8832,12 @@ if (btnModalProcessReport) {
           if (doneFooter) doneFooter.style.display = 'flex';
           if (closeBtn) closeBtn.style.display = 'block';
 
-          showToast('success', isRevision ? 'Report Revised!' : 'Report Processed!', `Delivered: ${Number(res.deliveredCount || 0).toLocaleString()} | Failed: ${Number(res.failedCount || 0).toLocaleString()}`);
+          showToast('success', isRevision ? 'Report Revised!' : 'Report Processed!', `Delivered: ${Number(res.deliveredCount || 0).toLocaleString('en-IN')} | Failed: ${Number(res.failedCount || 0).toLocaleString('en-IN')}`);
           if (res.refundedCredits !== 0 && res.refundedCredits !== undefined) {
             if (res.refundedCredits > 0) {
-              showToast('info', 'Refund Applied', `+${res.refundedCredits.toLocaleString()} credits refunded to wallet.`);
+              showToast('info', 'Refund Applied', `+${res.refundedCredits.toLocaleString('en-IN')} credits refunded to wallet.`);
             } else {
-              showToast('info', 'Refund Adjusted', `${Math.abs(res.refundedCredits).toLocaleString()} over-refunded credits adjusted from wallet.`);
+              showToast('info', 'Refund Adjusted', `${Math.abs(res.refundedCredits).toLocaleString('en-IN')} over-refunded credits adjusted from wallet.`);
             }
           }
 
@@ -9359,7 +9419,7 @@ if (btnMergeGroupsModal) {
     }
     const opts = userContactGroups.map(g => {
       const count = parseInt(g.total_contacts || g.contact_count, 10) || 0;
-      return `<option value="${g.id}">#${g.id} - ${escapeHtml(g.name)} (${count.toLocaleString()} contacts)${g.owner_email ? ' [' + escapeHtml(g.owner_email) + ']' : ''}</option>`;
+      return `<option value="${g.id}">#${g.id} - ${escapeHtml(g.name)} (${count.toLocaleString('en-IN')} contacts)${g.owner_email ? ' [' + escapeHtml(g.owner_email) + ']' : ''}</option>`;
     }).join('');
 
     if (modalMergeSourceGroup) modalMergeSourceGroup.innerHTML = opts;
@@ -9447,8 +9507,8 @@ function renderContactGroupsTable() {
   const kpiGroups = document.getElementById('kpi-total-groups');
   const kpiContacts = document.getElementById('kpi-total-contacts');
   const badgeGroups = document.getElementById('badge-groups-count');
-  if (kpiGroups) kpiGroups.textContent = totalGroups.toLocaleString();
-  if (kpiContacts) kpiContacts.textContent = totalContacts.toLocaleString();
+  if (kpiGroups) kpiGroups.textContent = totalGroups.toLocaleString('en-IN');
+  if (kpiContacts) kpiContacts.textContent = totalContacts.toLocaleString('en-IN');
   if (badgeGroups) badgeGroups.textContent = totalGroups;
 
   const userFilter = document.getElementById('contact-groups-user-filter');
@@ -9502,7 +9562,7 @@ function renderContactGroupsTable() {
         </td>
         <td>
           <span class="status-badge badge-updated" style="font-size:0.8rem;padding:4px 10px;font-weight:600;">
-            <i data-lucide="users" style="width:13px;height:13px;"></i> ${count.toLocaleString()} Contacts
+            <i data-lucide="users" style="width:13px;height:13px;"></i> ${count.toLocaleString('en-IN')} Contacts
           </span>
         </td>
         <td>
@@ -9702,14 +9762,14 @@ function handleDrawerContactFile(file) {
     if (!numbers || numbers.length === 0) return showToast('warning', 'No Numbers Found', 'Could not detect any 10-15 digit numbers.');
     drawerExtractedFileContacts = numbers;
     if (drawerFileStatus) {
-      drawerFileStatus.textContent = `Found ${numbers.length.toLocaleString()} valid numbers from ${file.name}`;
+      drawerFileStatus.textContent = `Found ${numbers.length.toLocaleString('en-IN')} valid numbers from ${file.name}`;
       drawerFileStatus.style.color = '#16a34a';
       drawerFileStatus.style.fontWeight = '600';
     }
     if (btnDrawerFileAdd) {
       btnDrawerFileAdd.style.display = 'inline-flex';
       btnDrawerFileAdd.disabled = false;
-      btnDrawerFileAdd.innerHTML = `<i data-lucide="check" style="width:13px;height:13px;"></i> Import ${numbers.length.toLocaleString()} Contacts`;
+      btnDrawerFileAdd.innerHTML = `<i data-lucide="check" style="width:13px;height:13px;"></i> Import ${numbers.length.toLocaleString('en-IN')} Contacts`;
       if (window.lucide) lucide.createIcons();
     }
     showToast('success', 'File Parsed', `Extracted ${numbers.length} numbers ready to import.`);
@@ -10163,7 +10223,7 @@ function renderBlacklistTable() {
   if (!blacklistTbody) return;
   const kpiBlacklist = document.getElementById('kpi-total-blacklist');
   const badgeBlacklist = document.getElementById('badge-blacklist-count');
-  if (kpiBlacklist) kpiBlacklist.textContent = cachedBlacklist.length.toLocaleString();
+  if (kpiBlacklist) kpiBlacklist.textContent = cachedBlacklist.length.toLocaleString('en-IN');
   if (badgeBlacklist) badgeBlacklist.textContent = cachedBlacklist.length;
 
   const blFilter = document.getElementById('blacklist-user-filter');
@@ -11277,9 +11337,9 @@ function renderTemplatesTable() {
   const badgeWa = document.getElementById('badge-tpl-wa-count');
   const badgeSms = document.getElementById('badge-tpl-sms-count');
 
-  if (kpiAll) kpiAll.textContent = totalAll.toLocaleString();
-  if (kpiWa) kpiWa.textContent = totalWa.toLocaleString();
-  if (kpiSms) kpiSms.textContent = totalSms.toLocaleString();
+  if (kpiAll) kpiAll.textContent = totalAll.toLocaleString('en-IN');
+  if (kpiWa) kpiWa.textContent = totalWa.toLocaleString('en-IN');
+  if (kpiSms) kpiSms.textContent = totalSms.toLocaleString('en-IN');
   if (badgeAll) badgeAll.textContent = totalAll;
   if (badgeWa) badgeWa.textContent = totalWa;
   if (badgeSms) badgeSms.textContent = totalSms;
@@ -11302,7 +11362,7 @@ function renderTemplatesTable() {
           <div class="empty-state-box">
             <div class="empty-state-icon"><i data-lucide="file-plus" style="width:24px;height:24px;"></i></div>
             <div class="empty-state-title">${q ? 'No matching templates found' : 'No templates created yet'}</div>
-            <div class="empty-state-desc">${q ? 'Try clearing your search query.' : 'Create WhatsApp and SMS (GSM) templates for 1-click campaign dispatches.'}</div>
+            <div class="empty-state-desc">${q ? 'Try clearing your search query.' : 'Create WhatsApp and SMS templates for 1-click campaign dispatches.'}</div>
             ${!q ? `
               <div style="display:flex;gap:10px;justify-content:center;margin-top:12px;">
                 <button type="button" class="btn-action btn-action-secondary" onclick="btnOpenStarters.click()">
@@ -11793,7 +11853,7 @@ window.openPreviewTemplateModal = function(templateId) {
 
   if (pill) {
     const isCta = (!isSms && t.template_type === 'cta');
-    pill.textContent = isSms ? 'SMS (GSM)' : (isCta ? 'WhatsApp CTA' : 'WhatsApp');
+    pill.textContent = isSms ? 'SMS' : (isCta ? 'WhatsApp CTA' : 'WhatsApp');
     pill.style.background = isSms ? '#2563eb' : (isCta ? '#7c3aed' : '#10b981');
   }
 
@@ -12122,7 +12182,7 @@ window.calculateTopupAmount = function() {
   }
 
   const total = Math.round(credits * rate);
-  calcEl.textContent = `₹${total.toLocaleString()}`;
+  calcEl.textContent = `₹${total.toLocaleString('en-IN')}`;
 };
 
 window.handleTopupReceiptFile = function(input) {
@@ -12230,7 +12290,7 @@ window.openRechargeReceiptModal = function(txId) {
     if (pillTxt) pillTxt.textContent = 'CARRIER REVERSAL / FAILED AUTO-REFUND';
     if (taxMeta) taxMeta.innerHTML = 'Delivery Reconciliation Ledger &bull; Internal Credit Reversal &bull; Non-Taxable';
     if (unitsLabel) unitsLabel.textContent = 'Refunded Credits Restored';
-    if (subUnits) subUnits.textContent = 'Undelivered Mobile Broadcast Balance Credited Back';
+    if (subUnits) subUnits.textContent = 'Undelivered Mobile Campaign Balance Credited Back';
     if (taxHeader) taxHeader.textContent = 'Credit Reversal Reconciliation (Exempt from GST)';
     if (taxRow1Label) taxRow1Label.textContent = 'Reversed Balance Valuation:';
     if (taxRow2) taxRow2.style.display = 'none';
@@ -12307,7 +12367,7 @@ window.openRechargeReceiptModal = function(txId) {
 
   setTxt('receipt-account', voucherAccount);
   setTxt('receipt-channel', `${(tx.credit_type || 'normal').toUpperCase()} (${tx.destination === 'international' ? 'International' : 'Domestic'})`);
-  setTxt('receipt-amount', `+${credits.toLocaleString()}`);
+  setTxt('receipt-amount', `+${credits.toLocaleString('en-IN')}`);
   setTxt('receipt-notes', voucherNotes);
 
   modal.style.display = 'flex';
@@ -12377,7 +12437,7 @@ if (btnModalSaveOrder) {
         method: 'POST',
         body: JSON.stringify({ destination, credit_type, credits, notes, receipt_url, rate_per_credit })
       });
-      showToast('success', 'Top-up Request Submitted', `Order #${res.request.id} for ${credits.toLocaleString()} credits submitted. Verification TAT: 5-15 mins.`);
+      showToast('success', 'Top-up Request Submitted', `Order #${res.request.id} for ${credits.toLocaleString('en-IN')} credits submitted. Verification TAT: 5-15 mins.`);
       modalBillingOrder.style.display = 'none';
       if (typeof loadBillingOrders === 'function') loadBillingOrders();
     } catch (err) {
@@ -12506,7 +12566,7 @@ function renderBillingOrdersTable() {
     if (dueAmount <= 0 && totalBill > 0) {
       pBadgeHtml = `<span class="status-badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-weight:700;font-size:0.7rem;">PAID (SETTLED)</span>`;
     } else if (paidAmount > 0 && dueAmount > 0) {
-      pBadgeHtml = `<span class="status-badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-weight:700;font-size:0.7rem;">PARTIAL (₹${dueAmount.toLocaleString()} DUE)</span>`;
+      pBadgeHtml = `<span class="status-badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-weight:700;font-size:0.7rem;">PARTIAL (₹${dueAmount.toLocaleString('en-IN')} DUE)</span>`;
     } else {
       pBadgeHtml = `<span class="status-badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-weight:700;font-size:0.7rem;">UNPAID (FULL DUE)</span>`;
     }
@@ -12552,7 +12612,7 @@ function renderBillingOrdersTable() {
 
     const actionsHtml = actionBtns.length > 0 ? `<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;">${actionBtns.join('')}</div>` : '-';
 
-    const cTypeLabel = ord.credit_type === 'gsm_sms' ? 'GSM Bulk SMS' : (ord.credit_type === 'normal' ? 'WA Text' : (ord.credit_type || '').toUpperCase());
+    const cTypeLabel = ord.credit_type === 'gsm_sms' ? 'Bulk SMS' : (ord.credit_type === 'normal' ? 'WA Text' : (ord.credit_type || '').toUpperCase());
 
     let clientAccountHtml = `
       <strong style="font-size:0.82rem;color:#0f172a;">${escapeHtml(ord.user_email || currentUser.email)}</strong>
@@ -12596,7 +12656,7 @@ function renderBillingOrdersTable() {
           </span>
         </td>
         <td style="text-align:right;">
-          <strong style="color:var(--primary);font-size:0.85rem;">${Number(ord.credits_requested || ord.credits || 0).toLocaleString()}</strong>
+          <strong style="color:var(--primary);font-size:0.85rem;">${Number(ord.credits_requested || ord.credits || 0).toLocaleString('en-IN')}</strong>
         </td>
         <td style="text-align:right;font-size:0.8rem;color:#475569;font-family:monospace;">
           ₹${ratePerCr.toFixed(3)}
@@ -12670,7 +12730,7 @@ async function loadBillingOrders() {
       setEl('billing-kpi-total-billed', `₹${Number(summary.total_billed || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`);
       setEl('billing-kpi-total-paid', `₹${Number(summary.total_paid || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`);
       setEl('billing-kpi-total-due', `₹${Number(summary.total_due || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`);
-      setEl('billing-kpi-pending-count', (Number(summary.count_unpaid || 0) + Number(summary.count_partial || 0)).toLocaleString());
+      setEl('billing-kpi-pending-count', (Number(summary.count_unpaid || 0) + Number(summary.count_partial || 0)).toLocaleString('en-IN'));
 
       setEl('tab-cnt-all', summary.total_orders || cachedBillingOrders.length);
       setEl('tab-cnt-due', summary.count_unpaid || 0);
@@ -12832,6 +12892,26 @@ window.rejectBillingOrder = function(id) {
   });
 };
 
+
+// Plain-language labels for Activity Log action codes
+const AUDIT_ACTION_LABELS = {
+  login_success: 'Logged in', login_failed: 'Login failed', login_blocked: 'Login blocked',
+  user_registered: 'New account registered', reseller_partner_self_registered: 'New reseller registered (approval pending)',
+  reseller_partner_demo_registered: 'New demo reseller registered', client_self_registered: 'New client registered',
+  client_demo_registered: 'New demo client registered', campaign_created: 'Campaign created',
+  credit_request_created: 'Top-up order placed', credit_request_approved: 'Top-up approved — credits added',
+  credit_request_rejected: 'Top-up rejected', credits_allotted: 'Credits given', credits_deducted: 'Credits deducted',
+  user_blocked: 'Account blocked', user_unblocked: 'Account unblocked / approved', account_approved: 'Account approved',
+  impersonation_started: 'Admin opened user account (impersonation)', password_changed: 'Password changed',
+  password_reset_requested: 'Password reset requested', template_created: 'Template created',
+  contacts_imported: 'Contacts imported', branding_updated: 'Brand settings updated'
+};
+function humaniseAuditAction(action) {
+  const key = String(action || '');
+  if (AUDIT_ACTION_LABELS[key]) return AUDIT_ACTION_LABELS[key];
+  return key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+}
+
 // ==========================================
 // SUPER ADMIN OPERATIONS AUDIT
 // ==========================================
@@ -12840,7 +12920,7 @@ async function loadOperationsAudit() {
   const tbody = document.getElementById('audit-events-tbody');
   try {
     const [events, alerts] = await Promise.all([apiFetch('/audit/events?limit=100'), apiFetch('/audit/alerts')]);
-    const setMetric = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = Number(value || 0).toLocaleString(); };
+    const setMetric = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = Number(value || 0).toLocaleString('en-IN'); };
     setMetric('ops-pending-accounts', alerts.pending_accounts);
     updatePendingApprovalsUI(alerts.pending_accounts);
     setMetric('ops-pending-approval', alerts.pending_approval);
@@ -12850,8 +12930,8 @@ async function loadOperationsAudit() {
     tbody.innerHTML = events.length ? events.map(event => {
       const details = typeof event.details === 'string' ? JSON.parse(event.details || '{}') : (event.details || {});
       const reason = details.reason || details.externalReference || details.external_reference || '-';
-      return `<tr><td>${new Date(event.created_at).toLocaleString()}</td><td>${escapeHtml(event.actor_email || 'System')}</td><td>${escapeHtml(event.action)}</td><td>${escapeHtml(`${event.entity_type}${event.entity_id ? ` #${event.entity_id}` : ''}`)}</td><td>${escapeHtml(reason)}</td></tr>`;
-    }).join('') : '<tr><td colspan="5" style="text-align:center;padding:24px;">No audit events recorded yet.</td></tr>';
+      return `<tr><td>${new Date(event.created_at).toLocaleString('en-IN')}</td><td>${escapeHtml(event.actor_email || 'System')}</td><td>${escapeHtml(humaniseAuditAction(event.action))}</td><td>${escapeHtml(`${event.entity_type}${event.entity_id ? ` #${event.entity_id}` : ''}`)}</td><td>${escapeHtml(reason)}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" style="text-align:center;padding:24px;">Abhi tak koi activity nahi hui.</td></tr>';
   } catch (err) {
     if (tbody) tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:#dc2626;">${escapeHtml(err.message)}</td></tr>`;
   }
@@ -13076,16 +13156,16 @@ async function loadResellerNetwork() {
     const totalDomainsWithHost = resellersData.filter(r => r.custom_domain).length;
 
     const elTotal = document.getElementById('reseller-stat-total');
-    if (elTotal) elTotal.textContent = totalPartners.toLocaleString();
+    if (elTotal) elTotal.textContent = totalPartners.toLocaleString('en-IN');
 
     const elClients = document.getElementById('reseller-stat-clients');
-    if (elClients) elClients.textContent = totalClients.toLocaleString();
+    if (elClients) elClients.textContent = totalClients.toLocaleString('en-IN');
 
     const elCampaigns = document.getElementById('reseller-stat-campaigns');
-    if (elCampaigns) elCampaigns.textContent = totalCampaigns.toLocaleString();
+    if (elCampaigns) elCampaigns.textContent = totalCampaigns.toLocaleString('en-IN');
 
     const elAudience = document.getElementById('reseller-stat-audience');
-    if (elAudience) elAudience.textContent = `${totalAudience.toLocaleString()} Recipients`;
+    if (elAudience) elAudience.textContent = `${totalAudience.toLocaleString('en-IN')} Recipients`;
 
     const elDomains = document.getElementById('reseller-stat-domains');
     if (elDomains) elDomains.textContent = `${verifiedDomains} / ${totalDomainsWithHost || totalPartners}`;
@@ -13210,10 +13290,10 @@ window.renderResellerNetworkTable = function() {
           <div>
             <div style="display:flex;align-items:center;gap:6px;">
               <span style="font-size:0.72rem;font-weight:700;color:#059669;background:#ecfdf5;padding:2px 6px;border-radius:4px;">
-                DOM: ${domCredits.toLocaleString()}
+                DOM: ${domCredits.toLocaleString('en-IN')}
               </span>
               <span style="font-size:0.72rem;font-weight:700;color:#0284c7;background:#f0f9ff;padding:2px 6px;border-radius:4px;">
-                INTL: ${intlCredits.toLocaleString()}
+                INTL: ${intlCredits.toLocaleString('en-IN')}
               </span>
             </div>
             <button type="button" class="btn-action" data-action="open-allot-credits" data-user-id="${item.id}" data-email="${escapeHtml(item.email)}" style="margin-top:4px;background:#f8fafc;color:#475569;border:1px solid #cbd5e1;padding:2px 7px;border-radius:5px;font-size:0.7rem;display:inline-flex;align-items:center;gap:3px;font-weight:600;">
@@ -13226,10 +13306,10 @@ window.renderResellerNetworkTable = function() {
         <td style="padding:14px 16px;">
           <div>
             <button type="button" class="btn-action" onclick="viewResellerClients(${item.id})" style="background:#eef2ff;color:#4f46e5;font-weight:700;border:1px solid #c7d2fe;padding:3px 9px;border-radius:6px;font-size:0.78rem;display:inline-flex;align-items:center;gap:5px;cursor:pointer;" title="Click to view and filter all clients of this reseller">
-              <i data-lucide="users" style="width:13px;height:13px;"></i> ${clientCount.toLocaleString()} ${clientCount === 1 ? 'Client' : 'Clients'}
+              <i data-lucide="users" style="width:13px;height:13px;"></i> ${clientCount.toLocaleString('en-IN')} ${clientCount === 1 ? 'Client' : 'Clients'}
             </button>
             <div style="font-size:0.73rem;color:#64748b;margin-top:4px;">
-              ${campaignCount.toLocaleString()} campaigns · ${totalRecipients.toLocaleString()} msgs
+              ${campaignCount.toLocaleString('en-IN')} campaigns · ${totalRecipients.toLocaleString('en-IN')} msgs
             </div>
           </div>
         </td>
@@ -14356,7 +14436,7 @@ async function populateComposerSelectors() {
         relevantGroups = groups.filter(g => Number(g.user_id) === Number(targetUserId));
       }
       groupSelect.innerHTML = '<option value="">Choose Contact Group from Phonebook...</option>' +
-        relevantGroups.map(g => `<option value="${g.id}">${escapeHtml(g.name)} (${(parseInt(g.total_contacts || g.contact_count, 10) || 0).toLocaleString()} numbers)${g.owner_email && (!window.composerTargetUser || window.composerTargetUser.id === currentUser.id) && (currentUser.role === 'admin' || currentUser.role === 'reseller') ? ' — ' + escapeHtml(g.owner_email) : ''}</option>`).join('');
+        relevantGroups.map(g => `<option value="${g.id}">${escapeHtml(g.name)} (${(parseInt(g.total_contacts || g.contact_count, 10) || 0).toLocaleString('en-IN')} numbers)${g.owner_email && (!window.composerTargetUser || window.composerTargetUser.id === currentUser.id) && (currentUser.role === 'admin' || currentUser.role === 'reseller') ? ' — ' + escapeHtml(g.owner_email) : ''}</option>`).join('');
       if (prevVal && relevantGroups.some(g => String(g.id) === String(prevVal))) {
         groupSelect.value = prevVal;
       }
@@ -14368,7 +14448,7 @@ async function populateComposerSelectors() {
       const groups = await apiFetch('/contacts/groups').catch(() => []);
       const prevSmsVal = smsGroupSelect.value;
       smsGroupSelect.innerHTML = '<option value="">— Or select Audience Group from Phonebook —</option>' +
-        groups.map(g => `<option value="${g.id}">${escapeHtml(g.name)} (${(parseInt(g.total_contacts || g.contact_count, 10) || 0).toLocaleString()} numbers)${g.owner_email && (currentUser && (currentUser.role === 'admin' || currentUser.role === 'reseller')) ? ' — ' + escapeHtml(g.owner_email) : ''}</option>`).join('');
+        groups.map(g => `<option value="${g.id}">${escapeHtml(g.name)} (${(parseInt(g.total_contacts || g.contact_count, 10) || 0).toLocaleString('en-IN')} numbers)${g.owner_email && (currentUser && (currentUser.role === 'admin' || currentUser.role === 'reseller')) ? ' — ' + escapeHtml(g.owner_email) : ''}</option>`).join('');
       if (prevSmsVal && groups.some(g => String(g.id) === String(prevSmsVal))) {
         smsGroupSelect.value = prevSmsVal;
       }
@@ -14425,7 +14505,7 @@ if (btnInsertGroupNumbers) {
       }
       updateCostCalculator();
       const { isCapped } = processContactInput(composerNumbers.value, selectedDestination);
-      let toastMsg = `Loaded ${numbersList.length.toLocaleString()} numbers from "${data.group ? data.group.name : 'Group'}".`;
+      let toastMsg = `Loaded ${numbersList.length.toLocaleString('en-IN')} numbers from "${data.group ? data.group.name : 'Group'}".`;
       if (isCapped) {
         toastMsg += ` (Total capped at 50,000 maximum campaign limit).`;
       }
@@ -14462,7 +14542,7 @@ window.insertGroupIntoSmsComposer = async function() {
       numbersBox.value = numbersText;
     }
     if (typeof updateSmsCreditsPreview === 'function') updateSmsCreditsPreview();
-    showToast('success', 'Contacts Loaded', `Loaded ${numbersList.length.toLocaleString()} numbers from "${data.group ? data.group.name : 'Group'}" into SMS Campaign.`);
+    showToast('success', 'Contacts Loaded', `Loaded ${numbersList.length.toLocaleString('en-IN')} numbers from "${data.group ? data.group.name : 'Group'}" into SMS Campaign.`);
   } catch (err) {
     showToast('error', 'Error Loading Group', err.message);
   }
@@ -14525,7 +14605,7 @@ function renderOperatorQueueRows() {
   if (!filtered.length) {
     tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:35px 20px;color:var(--slate-500);">
       <div style="font-weight:600;font-size:0.95rem;color:var(--slate-700);margin-bottom:4px;">No campaigns found in '${escapeHtml(currentOperatorFilter)}' queue.</div>
-      <div style="font-size:0.8rem;color:var(--slate-400);margin-bottom:12px;">All campaigns on the platform are visible in the main Campaigns & Broadcasts Hub.</div>
+      <div style="font-size:0.8rem;color:var(--slate-400);margin-bottom:12px;">All campaigns on the platform are visible in the main Campaigns & Campaigns Hub.</div>
       <button type="button" class="btn-action btn-action-primary" onclick="closeModal('modal-operator-dispatch'); switchView('view-campaigns');" style="padding:6px 14px;font-size:0.8rem;">
         Open Campaigns Hub
       </button>
@@ -14551,8 +14631,8 @@ function renderOperatorQueueRows() {
     } else {
       statusBadge = `<span class="status-badge" style="font-size:0.72rem;">${escapeHtml(c.status || 'Pending')}</span>`;
     }
-    const audience = (c.total_numbers || 0).toLocaleString();
-    const dateStr = c.created_at ? new Date(c.created_at).toLocaleString() : '-';
+    const audience = (c.total_numbers || 0).toLocaleString('en-IN');
+    const dateStr = c.created_at ? new Date(c.created_at).toLocaleString('en-IN') : '-';
     const isChecked = selectedOperatorCampaignIds.has(c.id);
 
     let rowActionBtn = '';
@@ -14705,7 +14785,7 @@ async function loadOperatorQueue() {
       if (tbody) {
         tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:35px 20px;color:var(--slate-500);">
           <div style="font-weight:600;font-size:0.95rem;color:var(--slate-700);margin-bottom:4px;">No campaigns pending in dispatch queue.</div>
-          <div style="font-size:0.8rem;color:var(--slate-400);margin-bottom:12px;">All platform campaigns are visible in the main Campaigns & Broadcasts Hub.</div>
+          <div style="font-size:0.8rem;color:var(--slate-400);margin-bottom:12px;">All platform campaigns are visible in the main Campaigns & Campaigns Hub.</div>
           <button type="button" class="btn-action btn-action-primary" onclick="closeModal('modal-operator-dispatch'); switchView('view-campaigns');" style="padding:6px 14px;font-size:0.8rem;">
             Open Campaigns Hub
           </button>
@@ -15116,26 +15196,26 @@ window.openUser360Modal = async function(userId, evt) {
     }
 
     // KPI Metrics
-    document.getElementById('u360-dom-credits').textContent = (credits.totalDomestic || 0).toLocaleString();
-    document.getElementById('u360-intl-credits').textContent = (credits.totalInternational || 0).toLocaleString();
+    document.getElementById('u360-dom-credits').textContent = (credits.totalDomestic || 0).toLocaleString('en-IN');
+    document.getElementById('u360-intl-credits').textContent = (credits.totalInternational || 0).toLocaleString('en-IN');
 
     if (user.role === 'reseller') {
       const clientCount = (data.resellerClients || []).length;
       const netCampaigns = campaignStats.totalCampaigns || 0;
-      const netNumbers = (campaignStats.totalNumbers || 0).toLocaleString();
+      const netNumbers = (campaignStats.totalNumbers || 0).toLocaleString('en-IN');
       const rp = data.resellerProfile || {};
       
       document.getElementById('u360-sent-count').textContent = netNumbers;
-      document.getElementById('u360-delivery-rate').innerHTML = `<span style="color:#4f46e5;font-weight:700;">${netCampaigns} Broadcasts</span> &bull; Network Audience`;
+      document.getElementById('u360-delivery-rate').innerHTML = `<span style="color:#4f46e5;font-weight:700;">${netCampaigns} Campaigns</span> &bull; Network Audience`;
       
       document.getElementById('u360-contacts-count').textContent = `${clientCount} Clients`;
       document.getElementById('u360-groups-count').textContent = `Brand: ${escapeHtml(rp.brand_name || user.companyName || 'exhume')} • ${rp.custom_domain || 'No Domain'}`;
     } else {
-      document.getElementById('u360-sent-count').textContent = (campaignStats.totalNumbers || 0).toLocaleString();
+      document.getElementById('u360-sent-count').textContent = (campaignStats.totalNumbers || 0).toLocaleString('en-IN');
       const delivRate = campaignStats.deliveryRate || 0;
-      const delivCount = (campaignStats.deliveredCount || 0).toLocaleString();
+      const delivCount = (campaignStats.deliveredCount || 0).toLocaleString('en-IN');
       document.getElementById('u360-delivery-rate').innerHTML = `<span style="color:#059669;font-weight:700;">${delivRate}% Delivery Success</span> &bull; ${delivCount} delivered`;
-      document.getElementById('u360-contacts-count').textContent = (assets.totalContacts || 0).toLocaleString();
+      document.getElementById('u360-contacts-count').textContent = (assets.totalContacts || 0).toLocaleString('en-IN');
       document.getElementById('u360-groups-count').textContent = `${assets.totalGroups || 0} Groups • ${assets.approvedTemplates || 0} Templates`;
     }
 
@@ -15165,12 +15245,12 @@ window.openUser360Modal = async function(userId, evt) {
               </td>
               <td style="padding:10px 14px;">
                 <span style="font-size:0.78rem;font-weight:700;color:#059669;background:#ecfdf5;padding:2px 7px;border-radius:4px;">
-                  ${Number(cl.dom_balance || 0).toLocaleString()}
+                  ${Number(cl.dom_balance || 0).toLocaleString('en-IN')}
                 </span>
               </td>
               <td style="padding:10px 14px;">
                 <span style="font-size:0.78rem;font-weight:700;color:#0284c7;background:#f0f9ff;padding:2px 7px;border-radius:4px;">
-                  ${Number(cl.intl_balance || 0).toLocaleString()}
+                  ${Number(cl.intl_balance || 0).toLocaleString('en-IN')}
                 </span>
               </td>
               <td style="padding:10px 14px;font-size:0.8rem;color:#334155;font-weight:600;">
@@ -15191,7 +15271,7 @@ window.openUser360Modal = async function(userId, evt) {
 
     // Tab 1: Credit Portfolio Table
     const channels = [
-      { key: 'gsm_sms', name: 'GSM Bulk SMS (Cellular Telecom Route)', icon: 'radio' },
+      { key: 'gsm_sms', name: 'Bulk SMS (Cellular Telecom Route)', icon: 'radio' },
       { key: 'normal', name: 'Normal WhatsApp (Standard Text)', icon: 'message-circle' },
       { key: 'dp', name: 'WhatsApp Profile / Media (DP)', icon: 'image' },
       { key: 'cta', name: 'WhatsApp Call-to-Action (CTA Buttons)', icon: 'mouse-pointer' },
@@ -15207,25 +15287,25 @@ window.openUser360Modal = async function(userId, evt) {
       return `
         <tr>
           <td><strong style="display:inline-flex;align-items:center;gap:6px;"><i data-lucide="${ch.icon}" style="width:14px;height:14px;color:#4f46e5;"></i> ${ch.name}</strong></td>
-          <td style="font-weight:600;color:#4f46e5;">${dom.toLocaleString()}</td>
-          <td style="font-weight:600;color:#0891b2;">${intl.toLocaleString()}</td>
-          <td><strong style="color:var(--slate-800);">${total.toLocaleString()}</strong></td>
+          <td style="font-weight:600;color:#4f46e5;">${dom.toLocaleString('en-IN')}</td>
+          <td style="font-weight:600;color:#0891b2;">${intl.toLocaleString('en-IN')}</td>
+          <td><strong style="color:var(--slate-800);">${total.toLocaleString('en-IN')}</strong></td>
         </tr>
       `;
     }).join('') + `
       <tr style="background:#f8fafc;font-weight:700;">
         <td>Total Channel Balance</td>
-        <td style="color:#4f46e5;">${(credits.totalDomestic || 0).toLocaleString()}</td>
-        <td style="color:#0891b2;">${(credits.totalInternational || 0).toLocaleString()}</td>
-        <td style="color:var(--slate-900);font-size:0.95rem;">${(credits.totalBalance || 0).toLocaleString()}</td>
+        <td style="color:#4f46e5;">${(credits.totalDomestic || 0).toLocaleString('en-IN')}</td>
+        <td style="color:#0891b2;">${(credits.totalInternational || 0).toLocaleString('en-IN')}</td>
+        <td style="color:var(--slate-900);font-size:0.95rem;">${(credits.totalBalance || 0).toLocaleString('en-IN')}</td>
       </tr>
     `;
 
     // Tab 2: Recent Campaigns Table
     const campaignsTbody = document.getElementById('u360-campaigns-tbody');
     const totCamp = campaignStats.totalCampaigns || 0;
-    const delivCamp = (campaignStats.deliveredCount || 0).toLocaleString();
-    const failCamp = (campaignStats.failedCount || 0).toLocaleString();
+    const delivCamp = (campaignStats.deliveredCount || 0).toLocaleString('en-IN');
+    const failCamp = (campaignStats.failedCount || 0).toLocaleString('en-IN');
     document.getElementById('u360-campaigns-stat').textContent = `${totCamp} Total Campaigns (${delivCamp} delivered / ${failCamp} failed)`;
 
     if (!recentCampaigns || recentCampaigns.length === 0) {
@@ -15248,11 +15328,11 @@ window.openUser360Modal = async function(userId, evt) {
               <span style="text-transform:uppercase;font-size:0.75rem;font-weight:600;color:var(--slate-600);">${escapeHtml(c.campaign_type || 'normal')}</span>
               <span style="font-size:0.75rem;color:var(--slate-400);">(${escapeHtml(c.destination || 'domestic')})</span>
             </td>
-            <td><strong>${(c.total_numbers || 0).toLocaleString()}</strong></td>
+            <td><strong>${(c.total_numbers || 0).toLocaleString('en-IN')}</strong></td>
             <td>${badge}</td>
             <td>
-              <span style="color:#16a34a;font-weight:600;">${(c.delivered_count || 0).toLocaleString()}</span> / 
-              <span style="color:#dc2626;font-weight:600;">${(c.failed_count || 0).toLocaleString()}</span>
+              <span style="color:#16a34a;font-weight:600;">${(c.delivered_count || 0).toLocaleString('en-IN')}</span> / 
+              <span style="color:#dc2626;font-weight:600;">${(c.failed_count || 0).toLocaleString('en-IN')}</span>
             </td>
             <td style="font-size:0.8rem;color:var(--slate-500);">${new Date(c.created_at).toLocaleDateString()}</td>
           </tr>
@@ -15287,9 +15367,9 @@ window.openUser360Modal = async function(userId, evt) {
     const allotEl = document.getElementById('u360-ledger-total-allot');
     const debitEl = document.getElementById('u360-ledger-total-debit');
     const refundEl = document.getElementById('u360-ledger-total-refund');
-    if (allotEl) allotEl.textContent = `+${u360Allot.toLocaleString()}`;
-    if (debitEl) debitEl.textContent = `-${u360Debit.toLocaleString()}`;
-    if (refundEl) refundEl.textContent = `+${u360Refund.toLocaleString()}`;
+    if (allotEl) allotEl.textContent = `+${u360Allot.toLocaleString('en-IN')}`;
+    if (debitEl) debitEl.textContent = `-${u360Debit.toLocaleString('en-IN')}`;
+    if (refundEl) refundEl.textContent = `+${u360Refund.toLocaleString('en-IN')}`;
 
     // Reset filter pills to All
     const u360Pills = document.getElementById('u360-ledger-filter-pills');
@@ -15325,7 +15405,7 @@ window.openUser360Modal = async function(userId, evt) {
       }
     }
     document.getElementById('u360-info-status').textContent = user.isBlocked ? 'Blocked / Suspended' : 'Active & Verified';
-    document.getElementById('u360-info-created').textContent = new Date(user.createdAt).toLocaleString();
+    document.getElementById('u360-info-created').textContent = new Date(user.createdAt).toLocaleString('en-IN');
 
     const taxEl = document.getElementById('u360-info-tax-mode');
     if (taxEl) {
@@ -15423,16 +15503,16 @@ window.renderU360LedgerTable = function(flowFilter = 'all') {
     let flowBadge = '';
 
     if (isRef) {
-      amountBadge = `<span style="color:#0284c7;font-weight:800;background:#f0f9ff;padding:3px 8px;border-radius:6px;border:1px solid #bae6fd;white-space:nowrap;font-size:0.84rem;">+${amt.toLocaleString()}</span>`;
+      amountBadge = `<span style="color:#0284c7;font-weight:800;background:#f0f9ff;padding:3px 8px;border-radius:6px;border:1px solid #bae6fd;white-space:nowrap;font-size:0.84rem;">+${amt.toLocaleString('en-IN')}</span>`;
       flowBadge = `<span class="status-badge" style="background:#f0f9ff;color:#0284c7;border:1px solid #bae6fd;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;"><i data-lucide="rotate-ccw" style="width:11px;height:11px;"></i> Auto-Refund (+)</span>`;
     } else if (isClientOut) {
-      amountBadge = `<span style="color:#b45309;font-weight:800;background:#fffbeb;padding:3px 8px;border-radius:6px;border:1px solid #fde68a;white-space:nowrap;font-size:0.84rem;">-${amt.toLocaleString()}</span>`;
+      amountBadge = `<span style="color:#b45309;font-weight:800;background:#fffbeb;padding:3px 8px;border-radius:6px;border:1px solid #fde68a;white-space:nowrap;font-size:0.84rem;">-${amt.toLocaleString('en-IN')}</span>`;
       flowBadge = `<span class="status-badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;"><i data-lucide="arrow-up-right" style="width:11px;height:11px;"></i> Client Transfer (-)</span>`;
     } else if (isDed) {
-      amountBadge = `<span style="color:#b91c1c;font-weight:800;background:#fef2f2;padding:3px 8px;border-radius:6px;border:1px solid #fecaca;white-space:nowrap;font-size:0.84rem;">-${amt.toLocaleString()}</span>`;
+      amountBadge = `<span style="color:#b91c1c;font-weight:800;background:#fef2f2;padding:3px 8px;border-radius:6px;border:1px solid #fecaca;white-space:nowrap;font-size:0.84rem;">-${amt.toLocaleString('en-IN')}</span>`;
       flowBadge = `<span class="status-badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;"><i data-lucide="minus-circle" style="width:11px;height:11px;"></i> Campaign Debit (-)</span>`;
     } else {
-      amountBadge = `<span style="color:#15803d;font-weight:800;background:#ecfdf5;padding:3px 8px;border-radius:6px;border:1px solid #bbf7d0;white-space:nowrap;font-size:0.84rem;">+${amt.toLocaleString()}</span>`;
+      amountBadge = `<span style="color:#15803d;font-weight:800;background:#ecfdf5;padding:3px 8px;border-radius:6px;border:1px solid #bbf7d0;white-space:nowrap;font-size:0.84rem;">+${amt.toLocaleString('en-IN')}</span>`;
       flowBadge = `<span class="status-badge" style="background:#ecfdf5;color:#15803d;border:1px solid #bbf7d0;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;"><i data-lucide="arrow-down-left" style="width:11px;height:11px;"></i> Allotment (+)</span>`;
     }
 
@@ -15459,7 +15539,7 @@ window.renderU360LedgerTable = function(flowFilter = 'all') {
     }
 
     const channelRaw = String(t.credit_type || 'normal').toLowerCase();
-    const channelName = (channelRaw === 'gsm_sms' ? 'GSM Bulk SMS' : (channelRaw === 'cta' ? 'WhatsApp CTA' : (channelRaw === 'dp' ? 'WhatsApp DP' : (channelRaw === 'dp_cta' ? 'WhatsApp Combo' : (channelRaw === 'own_number' ? 'Own Dedicated SIM' : channelRaw.toUpperCase())))));
+    const channelName = (channelRaw === 'gsm_sms' ? 'Bulk SMS' : (channelRaw === 'cta' ? 'WhatsApp CTA' : (channelRaw === 'dp' ? 'WhatsApp DP' : (channelRaw === 'dp_cta' ? 'WhatsApp Combo' : (channelRaw === 'own_number' ? 'Own Dedicated SIM' : channelRaw.toUpperCase())))));
     const channelIcon = channelRaw === 'gsm_sms' ? 'radio' : (channelRaw === 'cta' ? 'mouse-pointer-click' : (channelRaw === 'dp' ? 'image' : (channelRaw === 'dp_cta' ? 'sparkles' : (channelRaw === 'own_number' ? 'smartphone' : 'message-circle'))));
     const isIntl = (t.destination === 'international');
 
@@ -15602,7 +15682,7 @@ window.exportU360Ledger = async function() {
 
 // --- USER 360 CUSTOM RATE CARD & PRICING CONTROLLER ---
 const CHANNEL_RATE_DEFAULTS = [
-  { key: 'gsm_sms', name: 'GSM Bulk SMS', icon: 'radio', defaultDom: 0.1200, defaultIntl: 0.2500, desc: 'SIM Gateway SMS (Single & Multi-line)' },
+  { key: 'gsm_sms', name: 'Bulk SMS', icon: 'radio', defaultDom: 0.1200, defaultIntl: 0.2500, desc: 'SIM Gateway SMS (Single & Multi-line)' },
   { key: 'normal', name: 'WhatsApp Text (Normal)', icon: 'message-circle', defaultDom: 0.1500, defaultIntl: 0.3000, desc: 'Plain text & emoji WhatsApp message' },
   { key: 'dp', name: 'WhatsApp DP (Display Picture)', icon: 'image', defaultDom: 0.1800, defaultIntl: 0.3500, desc: 'Image attachment with caption' },
   { key: 'cta', name: 'WhatsApp CTA Button', icon: 'mouse-pointer', defaultDom: 0.2000, defaultIntl: 0.4000, desc: 'Interactive URL/Call action buttons' },
@@ -15908,7 +15988,7 @@ async function populateSmsUserSelector() {
       const opt = document.createElement('option');
       opt.value = u.id;
       const bal = u.credits_gsm_sms_domestic || 0;
-      opt.textContent = `${u.email} (${u.role}) — ${bal.toLocaleString()} GSM SMS credits`;
+      opt.textContent = `${u.email} (${u.role}) — ${bal.toLocaleString('en-IN')} GSM SMS credits`;
       sel.appendChild(opt);
     });
   } catch(e) { /* ignore */ }
@@ -15922,7 +16002,7 @@ window.onSmsTargetUserChange = function() {
       const u = smsAvailableUsers.find(x => Number(x.id) === Number(sel.value));
       if (u) {
         const bal = u.credits_gsm_sms_domestic || 0;
-        pill.textContent = `Wallet: ${bal.toLocaleString()} SMS credits`;
+        pill.textContent = `Wallet: ${bal.toLocaleString('en-IN')} SMS credits`;
         pill.style.background = '#dcfce7';
         pill.style.color = '#15803d';
         pill.style.borderColor = '#86efac';
@@ -16008,7 +16088,7 @@ window.onSmsMessageInput = function() {
   // Update live mobile phone screen preview
   const phoneText = document.getElementById('sms-phone-preview-text');
   if (phoneText) {
-    phoneText.textContent = msg || 'Your SMS broadcast message will appear here in real time as you compose...';
+    phoneText.textContent = msg || 'Your SMS campaign message will appear here in real time as you compose...';
   }
   const phoneMeta = document.getElementById('sms-phone-preview-meta');
   if (phoneMeta) {
@@ -16064,7 +16144,7 @@ window.onSmsFileSelect = function() {
   reader.onload = function(e) {
     const raw = e.target.result;
     smsFileNumbers = parseSmsNumbers(raw);
-    preview.innerHTML = `<i data-lucide="file-check" style="width:13px;height:13px;color:#4f46e5;display:inline-block;vertical-align:-1px;margin-right:4px;"></i> File loaded: ${smsFileNumbers.length.toLocaleString()} numbers found`;
+    preview.innerHTML = `<i data-lucide="file-check" style="width:13px;height:13px;color:#4f46e5;display:inline-block;vertical-align:-1px;margin-right:4px;"></i> File loaded: ${smsFileNumbers.length.toLocaleString('en-IN')} numbers found`;
     if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
     updateSmsCreditsPreview();
   };
@@ -16078,9 +16158,9 @@ window.updateSmsCreditsPreview = function() {
   const allNumbers = smsFileNumbers.length > 0 ? smsFileNumbers : textNumbers;
   const numCount = allNumbers.length;
   const totalCost = numCount * parts;
-  document.getElementById('sms-est-numbers').textContent = numCount.toLocaleString();
+  document.getElementById('sms-est-numbers').textContent = numCount.toLocaleString('en-IN');
   document.getElementById('sms-est-parts').textContent = parts;
-  document.getElementById('sms-est-total-credits').textContent = totalCost.toLocaleString();
+  document.getElementById('sms-est-total-credits').textContent = totalCost.toLocaleString('en-IN');
 
   const dest = document.getElementById('sms-destination') ? document.getElementById('sms-destination').value : 'domestic';
   
@@ -16105,12 +16185,20 @@ window.updateSmsCreditsPreview = function() {
       : Number(activeUser.credits_gsm_sms_domestic || 0);
   }
 
+  const smsCostLine = document.getElementById('sms-cost-line');
+  if (smsCostLine) {
+    smsCostLine.textContent = numCount === 0
+      ? 'Numbers dalte hi yahan kharcha dikhega.'
+      : `${numCount.toLocaleString('en-IN')} recipients × ${parts} credit = ${totalCost.toLocaleString('en-IN')} credits katega. Bhejne ke baad balance: ${(userBal - totalCost).toLocaleString('en-IN')} credits.`;
+    smsCostLine.style.background = (numCount > 0 && userBal < totalCost) ? '#fef2f2' : '#eef2ff';
+    smsCostLine.style.color = (numCount > 0 && userBal < totalCost) ? '#991b1b' : '#0f172a';
+  }
   const balCheckEl = document.getElementById('sms-est-balance-check');
   if (balCheckEl) {
     if (userBal >= totalCost) {
-      balCheckEl.innerHTML = `<span style="color:#059669;font-weight:700;margin-left:8px;display:inline-flex;align-items:center;gap:4px;"><i data-lucide="check-circle" style="width:14px;height:14px;"></i> ${accountLabel}: ${userBal.toLocaleString()} credits</span>`;
+      balCheckEl.innerHTML = `<span style="color:#059669;font-weight:700;margin-left:8px;display:inline-flex;align-items:center;gap:4px;"><i data-lucide="check-circle" style="width:14px;height:14px;"></i> ${accountLabel}: ${userBal.toLocaleString('en-IN')} credits</span>`;
     } else {
-      balCheckEl.innerHTML = `<span style="color:#dc2626;font-weight:700;margin-left:8px;display:inline-flex;align-items:center;gap:4px;"><i data-lucide="alert-circle" style="width:14px;height:14px;"></i> Insufficient: ${accountLabel} has ${userBal.toLocaleString()} credits (need ${totalCost.toLocaleString()})</span>`;
+      balCheckEl.innerHTML = `<span style="color:#dc2626;font-weight:700;margin-left:8px;display:inline-flex;align-items:center;gap:4px;"><i data-lucide="alert-circle" style="width:14px;height:14px;"></i> Insufficient: ${accountLabel} has ${userBal.toLocaleString('en-IN')} credits (need ${totalCost.toLocaleString('en-IN')})</span>`;
     }
     if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
   }
@@ -16153,8 +16241,8 @@ window.submitSmsCampaign = async function(e) {
 
   if (overlay) {
     overlay.style.display = 'flex';
-    if (overlayTitle) overlayTitle.textContent = 'Queueing SMS Broadcast...';
-    if (overlayDesc) overlayDesc.textContent = `Verifying ${allNumbers.length.toLocaleString()} recipients, filtering DND blacklist & locking credits...`;
+    if (overlayTitle) overlayTitle.textContent = 'Queueing SMS Campaign...';
+    if (overlayDesc) overlayDesc.textContent = `Verifying ${allNumbers.length.toLocaleString('en-IN')} recipients, filtering DND blacklist & locking credits...`;
     if (overlayStep) {
       overlayStep.textContent = 'Uploading Recipient List & Processing Handshake...';
       overlayStep.style.background = '#eef2ff';
@@ -16200,9 +16288,9 @@ window.submitSmsCampaign = async function(e) {
     // Success State animation in overlay
     if (overlay) {
       if (overlayTitle) overlayTitle.innerHTML = '<i data-lucide="check-circle" style="width:22px;height:22px;color:#10b981;display:inline-block;vertical-align:-4px;margin-right:6px;"></i> Campaign Queued Successfully!';
-      if (overlayDesc) overlayDesc.textContent = `${(data.total_numbers || allNumbers.length).toLocaleString()} recipients successfully queued for dispatch.`;
+      if (overlayDesc) overlayDesc.textContent = `${(data.total_numbers || allNumbers.length).toLocaleString('en-IN')} recipients successfully queued for dispatch.`;
       if (overlayStep) {
-        overlayStep.textContent = 'Ready for Carrier Broadcast';
+        overlayStep.textContent = 'Ready for Carrier Campaign';
         overlayStep.style.background = '#ecfdf5';
         overlayStep.style.color = '#059669';
         overlayStep.style.borderColor = '#a7f3d0';
@@ -16217,7 +16305,7 @@ window.submitSmsCampaign = async function(e) {
     await new Promise(r => setTimeout(r, 650));
 
     closeSmsComposer();
-    showToast('success', 'SMS Campaign Submitted', `Campaign "${title}" submitted! ${data.total_numbers ? data.total_numbers.toLocaleString() : ''} numbers queued.`);
+    showToast('success', 'SMS Campaign Submitted', `Campaign "${title}" submitted! ${data.total_numbers ? data.total_numbers.toLocaleString('en-IN') : ''} numbers queued.`);
     loadSmsCampaigns();
   } catch(err) {
     clearInterval(stepTimer);
@@ -16326,7 +16414,7 @@ window.resetSmsFilters = function() {
 
   smsCurrentPage = 1;
   filterSmsCampaigns();
-  showToast('info', 'Filters Cleared', 'All SMS broadcast filters have been reset.');
+  showToast('info', 'Filters Cleared', 'All SMS campaign filters have been reset.');
 };
 
 window.filterSmsCampaigns = function() {
@@ -16415,19 +16503,19 @@ window.loadSmsCampaigns = async function() {
     const completed = smsCampaignsData.filter(c => c.status === 'Completed' || c.status === 'Report Updated').length;
 
     const totalEl = document.getElementById('sms-kpi-total');
-    if (totalEl) totalEl.textContent = total.toLocaleString();
+    if (totalEl) totalEl.textContent = total.toLocaleString('en-IN');
     const numbersEl = document.getElementById('sms-kpi-numbers');
-    if (numbersEl) numbersEl.textContent = totalNumbers.toLocaleString();
+    if (numbersEl) numbersEl.textContent = totalNumbers.toLocaleString('en-IN');
     const credEl = document.getElementById('sms-kpi-credits');
-    if (credEl) credEl.textContent = totalCredits.toLocaleString();
+    if (credEl) credEl.textContent = totalCredits.toLocaleString('en-IN');
     const compEl = document.getElementById('sms-kpi-completed');
-    if (compEl) compEl.textContent = completed.toLocaleString();
+    if (compEl) compEl.textContent = completed.toLocaleString('en-IN');
 
     const activeUser = currentUser || window.currentUser;
     const balEl = document.getElementById('sms-kpi-balance');
     if (balEl && activeUser) {
       const smsBal = Number(activeUser.credits_gsm_sms_domestic || 0);
-      balEl.textContent = smsBal.toLocaleString();
+      balEl.textContent = smsBal.toLocaleString('en-IN');
     }
 
     updateSmsFilterCounts();
@@ -16463,7 +16551,7 @@ function updateSmsFilterCounts() {
 
   const setCnt = (id, val) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = val.toLocaleString();
+    if (el) el.textContent = val.toLocaleString('en-IN');
   };
   setCnt('sms-cnt-all', counts.all);
   setCnt('sms-cnt-submitted', counts.submitted);
@@ -16586,9 +16674,9 @@ function renderSmsCampaignsTable() {
   const totNums = filtered.reduce((s, c) => s + (parseInt(c.total_numbers, 10) || 0), 0);
   const totCreds = filtered.reduce((s, c) => s + (parseInt(c.credits_used, 10) || 0), 0);
 
-  if (filterCountEl) filterCountEl.textContent = filtered.length.toLocaleString();
-  if (filterNumbersEl) filterNumbersEl.textContent = totNums.toLocaleString();
-  if (filterCreditsEl) filterCreditsEl.textContent = totCreds.toLocaleString();
+  if (filterCountEl) filterCountEl.textContent = filtered.length.toLocaleString('en-IN');
+  if (filterNumbersEl) filterNumbersEl.textContent = totNums.toLocaleString('en-IN');
+  if (filterCreditsEl) filterCreditsEl.textContent = totCreds.toLocaleString('en-IN');
 
   // Pagination Elements
   const pageInfoEl = document.getElementById('sms-pagination-info');
@@ -16602,7 +16690,7 @@ function renderSmsCampaignsTable() {
             <div style="width: 52px; height: 52px; border-radius: 50%; background: #f1f5f9; color: #94a3b8; display: flex; align-items: center; justify-content: center; margin-bottom: 12px;">
               <i data-lucide="radio" style="width: 24px; height: 24px;"></i>
             </div>
-            <div style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-bottom: 4px;">No Broadcasts Found</div>
+            <div style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-bottom: 4px;">No Campaigns Found</div>
             <div style="font-size: 0.8rem; color: #64748b; line-height: 1.45; margin-bottom: 16px;">
               No SMS broadcasts match your current search criteria or date filters.
             </div>
@@ -16683,19 +16771,19 @@ function renderSmsCampaignsTable() {
             <span style="font-weight:700;font-size:0.78rem;color:#15803d;display:inline-flex;align-items:center;gap:3px;">
               <i data-lucide="check-circle" style="width:12px;height:12px;"></i> ${rate}% Delivered
             </span>
-            <span style="font-size:0.7rem;color:#64748b;">${deliv.toLocaleString()} / ${totalNums.toLocaleString()}</span>
+            <span style="font-size:0.7rem;color:#64748b;">${deliv.toLocaleString('en-IN')} / ${totalNums.toLocaleString('en-IN')}</span>
           </div>
           <div style="width:100%;height:6px;background:#fee2e2;border-radius:10px;overflow:hidden;display:flex;">
             <div style="width:${rate}%;height:100%;background:#16a34a;border-radius:10px;"></div>
           </div>
-          ${failed > 0 ? `<div style="font-size:0.68rem;color:#b91c1c;margin-top:2px;">${failed.toLocaleString()} failed • auto-refunded</div>` : ''}
+          ${failed > 0 ? `<div style="font-size:0.68rem;color:#b91c1c;margin-top:2px;">${failed.toLocaleString('en-IN')} failed • auto-refunded</div>` : ''}
         </div>
       `;
     } else if (c.status === 'Completed') {
       deliveryColHtml = `
         <div>
           <span style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:3px 9px;border-radius:14px;font-size:0.73rem;font-weight:600;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">
-            <i data-lucide="radio" style="width:11px;height:11px;"></i> Dispatched • Awaiting DLR
+            <i data-lucide="radio" style="width:11px;height:11px;"></i> Dispatched • waiting for delivery report
           </span>
           <div style="font-size:0.7rem;color:#64748b;margin-top:2px;">Carrier delivery in progress</div>
         </div>
@@ -16759,7 +16847,7 @@ function renderSmsCampaignsTable() {
         </td>
         <td>
           <a href="javascript:void(0)" onclick="openCampaignDetailModal(${c.id})" style="font-weight:800;color:var(--slate-800);text-decoration:none;font-size:0.9rem;display:inline-block;margin-bottom:3px;">
-            ${escHtml(c.title || 'SMS Broadcast #' + c.id)}
+            ${escHtml(c.title || 'SMS Campaign #' + c.id)}
           </a>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
             <span style="font-size:0.68rem;font-weight:700;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:1px 5px;border-radius:4px;text-transform:uppercase;">GSM SMS</span>
@@ -16790,7 +16878,7 @@ function renderSmsCampaignsTable() {
           ${resellerBadge}
         </td>
         <td style="text-align:right;">
-          <strong style="color:#0f172a;font-size:0.92rem;font-family:monospace;">${totalNums.toLocaleString()}</strong>
+          <strong style="color:#0f172a;font-size:0.92rem;font-family:monospace;">${totalNums.toLocaleString('en-IN')}</strong>
         </td>
         <td style="text-align:center;">
           <span style="font-weight:700;color:${parts > 1 ? '#d97706' : '#166534'};background:${parts > 1 ? '#fef3c7' : '#ecfdf5'};border:1px solid ${parts > 1 ? '#fde68a' : '#bbf7d0'};padding:2px 8px;border-radius:12px;font-size:0.74rem;white-space:nowrap;">
@@ -16798,7 +16886,7 @@ function renderSmsCampaignsTable() {
           </span>
         </td>
         <td style="text-align:right;">
-          <strong style="color:#4f46e5;font-size:0.95rem;font-family:monospace;font-weight:800;">${creditsUsed.toLocaleString()}</strong>
+          <strong style="color:#4f46e5;font-size:0.95rem;font-family:monospace;font-weight:800;">${creditsUsed.toLocaleString('en-IN')}</strong>
         </td>
         <td>
           ${deliveryColHtml}
@@ -16813,11 +16901,11 @@ function renderSmsCampaignsTable() {
             <button type="button" class="btn-action btn-action-secondary" onclick="downloadCampaignNumbers(${c.id}, 'csv')" style="padding:4px 7px;font-size:0.74rem;border-radius:6px;" title="Download Recipient Numbers CSV">
               <i data-lucide="download" style="width:13px;height:13px;color:#16a34a;"></i>
             </button>
-            <button type="button" class="btn-action btn-action-secondary" onclick="resendSmsCampaign(${c.id})" style="padding:4px 7px;font-size:0.74rem;border-radius:6px;" title="Duplicate & Re-send Broadcast">
+            <button type="button" class="btn-action btn-action-secondary" onclick="resendSmsCampaign(${c.id})" style="padding:4px 7px;font-size:0.74rem;border-radius:6px;" title="Duplicate & Re-send Campaign">
               <i data-lucide="copy" style="width:13px;height:13px;color:#7c3aed;"></i>
             </button>
             ${canDelete ? `
-              <button type="button" class="btn-action" onclick="deleteSmsCampaign(${c.id})" style="padding:4px 7px;font-size:0.74rem;background:#fee2e2;color:#dc2626;border-color:#fecaca;border-radius:6px;" title="Cancel Broadcast & Refund Credits">
+              <button type="button" class="btn-action" onclick="deleteSmsCampaign(${c.id})" style="padding:4px 7px;font-size:0.74rem;background:#fee2e2;color:#dc2626;border-color:#fecaca;border-radius:6px;" title="Cancel Campaign & Refund Credits">
                 <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
               </button>
             ` : ''}
@@ -16837,19 +16925,19 @@ window.resendSmsCampaign = function(id) {
   setTimeout(() => {
     const titleEl = document.getElementById('sms-title');
     const msgEl = document.getElementById('sms-message');
-    if (titleEl) titleEl.value = (c.title ? c.title + ' (Copy)' : 'SMS Broadcast Copy');
+    if (titleEl) titleEl.value = (c.title ? c.title + ' (Copy)' : 'SMS Campaign Copy');
     if (msgEl) {
       msgEl.value = c.message_text || '';
       if (typeof onSmsMessageInput === 'function') onSmsMessageInput();
     }
-    showToast('info', 'Broadcast Loaded', `Campaign #${id} text pre-filled into composer. Add numbers and dispatch.`);
+    showToast('info', 'Campaign Loaded', `Campaign #${id} text pre-filled into composer. Add numbers and dispatch.`);
   }, 100);
 };
 
 window.exportSmsCampaignsCsv = function() {
   const filtered = getFilteredSmsCampaigns();
   if (!filtered || filtered.length === 0) {
-    showToast('warning', 'No Broadcasts', 'No broadcasts to export under current filters.');
+    showToast('warning', 'No Campaigns', 'No broadcasts to export under current filters.');
     return;
   }
 
@@ -16929,7 +17017,7 @@ window.currentPlanChannelFilter = currentPlanChannelFilter;
 
 function getPlanChannelLabel(type) {
   const map = {
-    'gsm_sms': 'GSM Bulk SMS',
+    'gsm_sms': 'Bulk SMS',
     'normal': 'WhatsApp Normal Text',
     'cta': 'WhatsApp Interactive CTA',
     'dp': 'WhatsApp DP Media',
@@ -17266,7 +17354,7 @@ window.renderCreditPlansGrid = function() {
               </div>
               <div style="text-align: right; flex-shrink: 0;">
                 <span style="display: inline-block; font-size: 0.78rem; font-weight: 800; color: ${isWholesale ? '#7c3aed' : '#3730a3'}; background: ${isWholesale ? '#f3e8ff' : '#e0e7ff'}; padding: 2px 7px; border-radius: 6px; border: 1px solid ${isWholesale ? '#ddd6fe' : '#c7d2fe'}; white-space: nowrap;">
-                  ₹${Number(plan.rate_per_credit).toFixed(4)} <span style="font-size: 0.65rem; font-weight: 600; color: #64748b;">/ msg</span>
+                  ₹${Number(plan.rate_per_credit).toFixed(4)} <span style="font-size: 0.65rem; font-weight: 600; color: #64748b;">per message</span>
                 </span>
                 <div style="font-size: 0.65rem; color: #64748b; margin-top: 1px; font-weight: 600;">(${ratePaise} paise)</div>
               </div>
@@ -17518,7 +17606,7 @@ window.calculatePlanTotal = function() {
   const previewRate = document.getElementById('calc-preview-rate');
   const previewTotal = document.getElementById('calc-preview-total');
 
-  if (previewQty) previewQty.textContent = Number(qty || 0).toLocaleString();
+  if (previewQty) previewQty.textContent = Number(qty || 0).toLocaleString('en-IN');
   if (previewRate) previewRate.textContent = Number(rate || 0).toFixed(4);
   if (previewTotal) previewTotal.textContent = `₹${Number(total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
@@ -17644,7 +17732,7 @@ window.orderCreditPlan = function(planId) {
 
   window.openActionDialog({
     title: `Order Plan: ${plan.plan_name}`,
-    message: `Book ${Number(plan.credits).toLocaleString()} ${getPlanChannelLabel(plan.credit_type)} credits at ₹${Number(plan.rate_per_credit).toFixed(4)}/credit.\n\nTotal Plan Price: ₹${Number(plan.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (Tax calculated at settlement based on GST profile).`,
+    message: `Book ${Number(plan.credits).toLocaleString('en-IN')} ${getPlanChannelLabel(plan.credit_type)} credits at ₹${Number(plan.rate_per_credit).toFixed(4)}/credit.\n\nTotal Plan Price: ₹${Number(plan.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (Tax calculated at settlement based on GST profile).`,
     icon: 'shopping-cart',
     iconColor: '#4f46e5',
     iconBg: '#e0e7ff',
@@ -17924,7 +18012,7 @@ window.populateTeamRoleSelect = function(selectedRole = null) {
     `;
   } else {
     html = `
-      <option value="campaign_manager">Campaign Manager (Broadcasts & Templates, No Billing, No Data Export)</option>
+      <option value="campaign_manager">Campaign Manager (Campaigns & Templates, No Billing, No Data Export)</option>
       <option value="support_agent">Support / Chat Agent (Customer Replies & Live Chat, No Blasting)</option>
       <option value="accountant">Accountant / Finance (Wallet Recharges, Invoices, Ledgers Only)</option>
       <option value="viewer">Viewer / Auditor (Read-Only Analytics & Reports)</option>
@@ -19119,7 +19207,7 @@ window.openLinkAnalyticsModal = async function(linkId) {
           <div>
             <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:3px;font-weight:600;color:#334155;">
               <span>${escapeHtml(lbl)}</span>
-              <span>${cnt.toLocaleString()} (${pct}%)</span>
+              <span>${cnt.toLocaleString('en-IN')} (${pct}%)</span>
             </div>
             <div style="width:100%;height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;">
               <div style="width:${pct}%;height:100%;background:${barColor};border-radius:4px;"></div>
@@ -19141,7 +19229,7 @@ window.openLinkAnalyticsModal = async function(linkId) {
 
     if (logsTbody) {
       if (logs.length === 0) {
-        logsTbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:#94a3b8;">No clicks recorded yet. Share your short link in a broadcast!</td></tr>`;
+        logsTbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:#94a3b8;">No clicks recorded yet. Share your short link in a campaign!</td></tr>`;
       } else {
         logsTbody.innerHTML = logs.map(l => {
           const timeFormatted = l.clicked_at
