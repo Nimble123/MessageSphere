@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const { query, getClient, initializeUserCredits, CREDIT_TYPES, DESTINATIONS } = require('../db');
-const { authenticate, requireRoles, JWT_SECRET } = require('../middleware/auth');
+const { authenticate, requireRoles, getEffectiveRole, isRootAdmin, JWT_SECRET } = require('../middleware/auth');
 const { logAudit } = require('../services/audit');
 const { isValidEmail } = require('../services/telecom');
 const { hashPassword } = require('../services/hasher');
@@ -200,17 +200,22 @@ router.get('/:id/360', authenticate, async (req, res) => {
     const targetId = rawId === 'me' ? req.user.id : parseInt(rawId, 10);
     if (isNaN(targetId)) return res.status(400).json({ error: 'Invalid user ID' });
 
-    // Authorization:
+    // Authorization (team members act within their parent account's scope):
     // admin: can view anyone
     // reseller: can view self or users under their reseller_id
     // user: can only view self
-    if (req.user.role === 'user' && targetId !== req.user.id) {
+    const effectiveRole360 = getEffectiveRole(req.user);
+    const effectiveId360 = req.user.effective_user_id || req.user.id;
+    if (effectiveRole360 === 'admin' && req.user.is_team_member && req.user.permissions?.can_manage_users === false) {
+      return res.status(403).json({ error: 'Permission denied: Your staff account does not have permission to view user profiles.' });
+    }
+    if (effectiveRole360 === 'user' && targetId !== effectiveId360) {
       return res.status(403).json({ error: 'Permission denied: You can only view your own 360 profile.' });
     }
 
-    if (req.user.role === 'reseller' && targetId !== req.user.id) {
+    if (effectiveRole360 === 'reseller' && targetId !== effectiveId360) {
       const parentCheck = await query('SELECT reseller_id FROM users WHERE id = $1', [targetId]);
-      if (!parentCheck.rows.length || parentCheck.rows[0].reseller_id !== req.user.id) {
+      if (!parentCheck.rows.length || parentCheck.rows[0].reseller_id !== effectiveId360) {
         return res.status(403).json({ error: 'Permission denied: This user is not under your reseller account.' });
       }
     }
@@ -503,14 +508,15 @@ router.post('/', authenticate, requireRoles('admin', 'reseller'), async (req, re
   }
 
   const assignedRole = role || 'user';
-  if (req.user.role === 'reseller' && assignedRole === 'reseller') {
-    return res.status(403).json({ error: 'Resellers can only create Users.' });
-  }
-  if (req.user.role === 'reseller' && role && role !== 'user') {
+  const creatorEffectiveRole = getEffectiveRole(req.user);
+  if (creatorEffectiveRole === 'reseller' && assignedRole !== 'user') {
     return res.status(403).json({ error: 'Resellers can only create Users.' });
   }
 
-  const allowedRoles = req.user.role === 'admin' ? ['user', 'reseller', 'admin'] : ['user'];
+  // Only the root admin may create another admin; admin staff may create
+  // users/resellers on behalf of the platform, reseller staff only clients.
+  const allowedRoles = isRootAdmin(req.user) ? ['user', 'reseller', 'admin']
+    : (creatorEffectiveRole === 'admin' ? ['user', 'reseller'] : ['user']);
   if (!allowedRoles.includes(assignedRole)) {
     return res.status(400).json({ error: `Invalid role specified. Permitted: ${allowedRoles.join(', ')}` });
   }
@@ -527,8 +533,8 @@ router.post('/', authenticate, requireRoles('admin', 'reseller'), async (req, re
     }
 
     const passwordHash = await hashPassword(password);
-    let resellerId = req.user.role === 'reseller' ? req.user.id : null;
-    if (req.user.role === 'admin' && assignedRole === 'user' && reseller_id) {
+    let resellerId = creatorEffectiveRole === 'reseller' ? (req.user.effective_user_id || req.user.id) : null;
+    if (creatorEffectiveRole === 'admin' && assignedRole === 'user' && reseller_id) {
       const resellerCheck = await client.query(`SELECT id FROM users WHERE id = $1 AND role = 'reseller'`, [parseInt(reseller_id, 10)]);
       if (!resellerCheck.rows.length) {
         await client.query('ROLLBACK');
@@ -602,7 +608,7 @@ router.patch('/:id/block', authenticate, requireRoles('admin', 'reseller'), asyn
     if (targetRole.rows[0] && targetRole.rows[0].role === 'admin') {
       return res.status(403).json({ error: 'Administrator accounts cannot be modified here' });
     }
-    if (req.user.role === 'reseller' && targetUser.reseller_id !== req.user.id) {
+    if (getEffectiveRole(req.user) === 'reseller' && targetUser.reseller_id !== (req.user.effective_user_id || req.user.id)) {
       return res.status(403).json({ error: 'Permission denied: Cannot modify users from other accounts' });
     }
 
@@ -640,7 +646,7 @@ router.patch('/:id/assign-agent', authenticate, requireRoles('admin', 'reseller'
     const targetUserId = parseInt(req.params.id, 10);
     const { agent_id } = req.body;
     const parentId = req.user.effective_user_id || req.user.id;
-    const isSuperAdmin = req.user.role === 'admin';
+    const isSuperAdmin = isRootAdmin(req.user);
 
     // Verify caller can manage team/assignment
     if (req.user.is_team_member && !req.user.permissions?.can_manage_team) {
@@ -740,6 +746,9 @@ router.patch('/:id/assign-agent', authenticate, requireRoles('admin', 'reseller'
 
 // PATCH /api/users/:id/settings - Update tax invoicing mode, auto-refund destination & profile
 router.patch('/:id/settings', authenticate, requireRoles('admin', 'reseller'), async (req, res) => {
+  if (req.user.is_team_member && !req.user.permissions?.can_manage_users && !req.user.permissions?.can_manage_team) {
+    return res.status(403).json({ error: 'Permission Denied: Your staff account does not have permission to update user settings.' });
+  }
   const targetId = parseInt(req.params.id, 10);
   if (isNaN(targetId)) return res.status(400).json({ error: 'Invalid user ID' });
 
@@ -751,9 +760,12 @@ router.patch('/:id/settings', authenticate, requireRoles('admin', 'reseller'), a
       return res.status(404).json({ error: 'User not found' });
     }
     const targetUser = userCheck.rows[0];
+    if (targetUser.role === 'admin' && !isRootAdmin(req.user)) {
+      return res.status(403).json({ error: 'Administrator accounts cannot be modified here' });
+    }
 
     // Resellers can only update their own sub-users
-    if (req.user.role === 'reseller' && targetUser.reseller_id !== req.user.id) {
+    if (getEffectiveRole(req.user) === 'reseller' && targetUser.reseller_id !== (req.user.effective_user_id || req.user.id)) {
       return res.status(403).json({ error: 'Permission denied: You can only update your own users' });
     }
 
@@ -908,7 +920,7 @@ router.post('/:id/credits', authenticate, requireRoles('admin', 'reseller'), asy
     const targetUser = targetCheck.rows[0];
 
     // Check permissions
-    if (req.user.role === 'reseller' && targetUser.reseller_id !== req.user.id) {
+    if (getEffectiveRole(req.user) === 'reseller' && targetUser.reseller_id !== (req.user.effective_user_id || req.user.id)) {
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'Permission denied: Reseller can only allocate credits to own users' });
     }
@@ -942,14 +954,14 @@ router.post('/:id/credits', authenticate, requireRoles('admin', 'reseller'), asy
           [amount, targetId, creditType, destination]
         );
 
-        // If reseller is recovering stock from client, add back to reseller stock
-        if (req.user.role === 'reseller') {
+        // If reseller (or their staff) is recovering stock from client, add back to reseller stock
+        if (getEffectiveRole(req.user) === 'reseller') {
           await client.query(`
             INSERT INTO user_credits (user_id, credit_type, destination, balance)
             VALUES ($1, $2, $3, $4)
             ON CONFLICT (user_id, credit_type, destination)
             DO UPDATE SET balance = user_credits.balance + EXCLUDED.balance
-          `, [req.user.id, creditType, destination, amount]);
+          `, [req.user.effective_user_id || req.user.id, creditType, destination, amount]);
         }
 
         // Record debit transaction in passbook
@@ -962,11 +974,12 @@ router.post('/:id/credits', authenticate, requireRoles('admin', 'reseller'), asy
 
       } else {
         // --- CREDIT ALLOTMENT MODE ---
-        // If reseller, deduct from reseller balance first
-        if (req.user.role === 'reseller') {
+        // If reseller (or their staff), deduct from the reseller's balance first.
+        // Staff act on behalf of the parent reseller: credits are never minted free.
+        if (getEffectiveRole(req.user) === 'reseller') {
           const resellerCredit = await client.query(
             `SELECT balance FROM user_credits WHERE user_id = $1 AND credit_type = $2 AND destination = $3 FOR UPDATE`,
-            [req.user.id, creditType, destination]
+            [req.user.effective_user_id || req.user.id, creditType, destination]
           );
           const currentBal = resellerCredit.rows.length > 0 ? parseInt(resellerCredit.rows[0].balance, 10) : 0;
           if (currentBal < amount) {
@@ -979,7 +992,7 @@ router.post('/:id/credits', authenticate, requireRoles('admin', 'reseller'), asy
           // Deduct from reseller
           await client.query(
             `UPDATE user_credits SET balance = balance - $1 WHERE user_id = $2 AND credit_type = $3 AND destination = $4`,
-            [amount, req.user.id, creditType, destination]
+            [amount, req.user.effective_user_id || req.user.id, creditType, destination]
           );
         }
 
@@ -1112,7 +1125,7 @@ router.post('/:id/credits', authenticate, requireRoles('admin', 'reseller'), asy
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Approved', 'postpaid_credit', $11, $12::jsonb, $13, $14, $15, 'INV-' || TO_CHAR(CURRENT_DATE, 'YYYY') || '-' || LPAD(nextval('invoice_number_seq')::text, 6, '0'), CURRENT_TIMESTAMP)
         `, [
           targetId,
-          `Credit Allotment (${req.user.role === 'admin' ? 'Super Admin' : 'Reseller'})`,
+          `Credit Allotment (${getEffectiveRole(req.user) === 'admin' ? 'Super Admin' : 'Reseller'})`,
           totalAllotted,
           primaryType,
           primaryDest,
@@ -1143,7 +1156,13 @@ router.post('/:id/credits', authenticate, requireRoles('admin', 'reseller'), asy
 
 // PATCH /api/users/:id/reset-password - Admin or Reseller resets user password
 router.patch('/:id/reset-password', authenticate, requireRoles('admin', 'reseller'), async (req, res) => {
+  if (req.user.is_team_member && !req.user.permissions?.can_manage_users && !req.user.permissions?.can_manage_team) {
+    return res.status(403).json({ error: 'Permission Denied: Your staff account does not have permission to reset passwords.' });
+  }
   const targetId = parseInt(req.params.id, 10);
+  if (req.user.is_team_member && targetId === req.user.parent_user_id) {
+    return res.status(403).json({ error: 'Permission denied: Staff cannot reset the account owner password.' });
+  }
   const { newPassword, reset_request_id } = req.body;
 
   if (isNaN(targetId)) return res.status(400).json({ error: 'Invalid user ID' });
@@ -1162,7 +1181,7 @@ router.patch('/:id/reset-password', authenticate, requireRoles('admin', 'reselle
     if (targetRole.rows[0] && targetRole.rows[0].role === 'admin') {
       return res.status(403).json({ error: 'Administrator accounts cannot be modified here' });
     }
-    if (req.user.role === 'reseller' && targetUser.reseller_id !== req.user.id) {
+    if (getEffectiveRole(req.user) === 'reseller' && targetUser.reseller_id !== (req.user.effective_user_id || req.user.id)) {
       return res.status(403).json({ error: 'Permission denied: Cannot modify users from other accounts' });
     }
 
@@ -1171,7 +1190,7 @@ router.patch('/:id/reset-password', authenticate, requireRoles('admin', 'reselle
     try {
       await client.query('BEGIN');
       await client.query('UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2', [hash, targetId]);
-      if (reset_request_id && (req.user.role === 'admin' || req.user.role === 'reseller')) {
+      if (reset_request_id) {
         await client.query(`UPDATE password_reset_requests SET status = 'Resolved', resolved_at = NOW(), resolved_by = $1, resolution_note = $4 WHERE id = $2 AND user_id = $3 AND status = 'Pending'`, [req.user.id, parseInt(reset_request_id, 10), targetId, `Password reset completed by ${req.user.role}`]);
       } else {
         await client.query(`UPDATE password_reset_requests SET status = 'Resolved', resolved_at = NOW(), resolved_by = $1, resolution_note = $3 WHERE user_id = $2 AND status = 'Pending'`, [req.user.id, targetId, `Password reset completed by ${req.user.role}`]);
@@ -1192,6 +1211,9 @@ router.patch('/:id/reset-password', authenticate, requireRoles('admin', 'reselle
 
 // POST /api/users/purge-demos - Admin purges all test and demo accounts
 router.post('/purge-demos', authenticate, requireRoles('admin'), async (req, res) => {
+  if (!isRootAdmin(req.user)) {
+    return res.status(403).json({ error: 'Permission Denied: Purging demo accounts is restricted to the Root Platform Administrator.' });
+  }
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -1245,7 +1267,7 @@ router.delete('/:id', authenticate, requireRoles('admin', 'reseller'), async (re
     if (targetRole === 'admin') {
       return res.status(403).json({ error: 'Administrator accounts cannot be deleted' });
     }
-    if (req.user.role === 'reseller' && targetUser.reseller_id !== req.user.id) {
+    if (getEffectiveRole(req.user) === 'reseller' && targetUser.reseller_id !== (req.user.effective_user_id || req.user.id)) {
       return res.status(403).json({ error: 'Permission denied: Cannot delete users from other accounts' });
     }
 
@@ -1327,6 +1349,9 @@ router.delete('/:id', authenticate, requireRoles('admin', 'reseller'), async (re
 
 // POST /api/users/:id/reassign-clients - Super Admin reassigns managed client accounts to another reseller or to platform
 router.post('/:id/reassign-clients', authenticate, requireRoles('admin'), async (req, res) => {
+  if (!isRootAdmin(req.user)) {
+    return res.status(403).json({ error: 'Permission Denied: Reassigning clients is restricted to the Root Platform Administrator.' });
+  }
   const sourceResellerId = parseInt(req.params.id, 10);
   if (isNaN(sourceResellerId)) return res.status(400).json({ error: 'Invalid source reseller ID' });
 
@@ -1417,8 +1442,10 @@ router.post('/:id/reassign-clients', authenticate, requireRoles('admin'), async 
 
 // POST /api/users/:id/impersonate - Super Admin or Reseller logs into client account
 router.post('/:id/impersonate', authenticate, requireRoles('admin', 'reseller'), async (req, res) => {
-  if (req.user.is_team_member && !req.user.permissions?.can_manage_team) {
-    return res.status(403).json({ error: 'Permission Denied: Account impersonation is strictly restricted to Root Platform Administrators.' });
+  // Impersonation is only for the root admin or the reseller account owner
+  // themselves — never for team/staff accounts, whatever their permissions.
+  if (req.user.is_team_member) {
+    return res.status(403).json({ error: 'Permission Denied: Account impersonation is restricted to the Root Platform Administrator or the reseller account owner. Staff accounts cannot impersonate.' });
   }
 
   const targetId = parseInt(req.params.id, 10);
@@ -1446,8 +1473,8 @@ router.post('/:id/impersonate', authenticate, requireRoles('admin', 'reseller'),
       return res.status(403).json({ error: 'Super Admin accounts cannot be impersonated' });
     }
 
-    if (req.user.role === 'reseller') {
-      if (targetUser.reseller_id !== req.user.id) {
+    if (getEffectiveRole(req.user) === 'reseller') {
+      if (targetUser.reseller_id !== (req.user.effective_user_id || req.user.id)) {
         return res.status(403).json({ error: 'Permission denied: You can only impersonate accounts under your reseller network' });
       }
     }
@@ -1525,7 +1552,10 @@ router.patch('/:id/rates', authenticate, requireRoles('admin', 'reseller'), asyn
     }
 
     const targetUser = userCheck.rows[0];
-    if (req.user.role === 'reseller' && targetUser.reseller_id !== req.user.id) {
+    if (targetUser.role === 'admin' && !isRootAdmin(req.user)) {
+      return res.status(403).json({ error: 'Administrator accounts cannot be modified here' });
+    }
+    if (getEffectiveRole(req.user) === 'reseller' && targetUser.reseller_id !== (req.user.effective_user_id || req.user.id)) {
       return res.status(403).json({ error: 'Permission denied: Cannot edit rates for users outside your network' });
     }
 

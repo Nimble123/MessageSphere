@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { query, getClient, CREDIT_TYPES, DESTINATIONS } = require('../db');
 const { logAudit } = require('../services/audit');
-const { authenticate, requireRoles } = require('../middleware/auth');
+const { authenticate, requireRoles, getEffectiveRole } = require('../middleware/auth');
 
 // GET /api/billing/summary - Accounts receivable & Khata overview metrics
 router.get('/summary', authenticate, async (req, res) => {
@@ -795,8 +795,8 @@ router.post('/plans', authenticate, requireRoles('admin', 'reseller'), async (re
 
   let target_role = String(req.body.target_role || 'user').toLowerCase().trim();
 
-  // Permission enforcement on target_role
-  if (req.user.role === 'reseller') {
+  // Permission enforcement on target_role (staff act for their parent org)
+  if (getEffectiveRole(req.user) === 'reseller') {
     target_role = 'user'; // Resellers can only create plans for their downstream clients
   } else if (!['user', 'reseller'].includes(target_role)) {
     target_role = 'user';
@@ -850,7 +850,7 @@ router.post('/plans', authenticate, requireRoles('admin', 'reseller'), async (re
       RETURNING *
     `;
     const result = await client.query(insertSql, [
-      req.user.id, target_role, name, desc, credit_type, destination,
+      req.user.effective_user_id || req.user.id, target_role, name, desc, credit_type, destination,
       qty, rate, totalAmt, badge, isActive
     ]);
 

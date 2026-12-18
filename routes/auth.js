@@ -3,7 +3,7 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { query, getClient, initializeUserCredits } = require('../db');
-const { authenticate, requireRoles, JWT_SECRET } = require('../middleware/auth');
+const { authenticate, requireRoles, getEffectiveRole, JWT_SECRET } = require('../middleware/auth');
 const { logAudit } = require('../services/audit');
 const { hashPassword, comparePassword } = require('../services/hasher');
 const { isValidEmail, normalizePhoneNumber } = require('../services/telecom');
@@ -624,7 +624,7 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
 router.get('/password-reset-requests', authenticate, requireRoles('admin', 'reseller'), async (req, res) => {
   try {
     let sql, params = [];
-    if (req.user.role === 'admin') {
+    if (getEffectiveRole(req.user) === 'admin') {
       sql = `SELECT pr.*, u.email, u.full_name, u.company_name, u.reseller_id 
              FROM password_reset_requests pr 
              JOIN users u ON u.id = pr.user_id 
@@ -636,7 +636,7 @@ router.get('/password-reset-requests', authenticate, requireRoles('admin', 'rese
              JOIN users u ON u.id = pr.user_id 
              WHERE pr.status = 'Pending' AND u.reseller_id = $1
              ORDER BY pr.requested_at ASC`;
-      params = [req.user.id];
+      params = [req.user.effective_user_id || req.user.id];
     }
     const result = await query(sql, params);
     return res.json(result.rows);
@@ -655,13 +655,13 @@ router.patch('/password-reset-requests/:id/reject', authenticate, requireRoles('
   try {
     await client.query('BEGIN');
 
-    // Role check: Resellers can only reject requests belonging to their managed clients
-    if (req.user.role === 'reseller') {
+    // Role check: Resellers (and their staff) can only reject requests belonging to their managed clients
+    if (getEffectiveRole(req.user) === 'reseller') {
       const checkRes = await client.query(`
         SELECT pr.id FROM password_reset_requests pr
         JOIN users u ON u.id = pr.user_id
         WHERE pr.id = $1 AND u.reseller_id = $2
-      `, [requestId, req.user.id]);
+      `, [requestId, req.user.effective_user_id || req.user.id]);
       if (checkRes.rows.length === 0) {
         await client.query('ROLLBACK');
         return res.status(403).json({ error: 'Permission denied: Resellers can only reject reset requests for their own clients' });

@@ -185,6 +185,17 @@ router.get('/logo/:filename', async (req, res) => {
       return res.status(400).json({ error: 'Invalid logo filename' });
     }
 
+    // Only serve files currently referenced as a reseller's branding logo.
+    // Without this, this public route could be used to download any uploaded
+    // file (e.g. campaign attachments) by filename, bypassing authentication.
+    const brandingCheck = await query(
+      'SELECT 1 FROM reseller_profiles WHERE logo_url = $1 LIMIT 1',
+      [`/api/resellers/logo/${safeFilename}`]
+    );
+    if (brandingCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Logo not found' });
+    }
+
     const stored = await retrieveStoredFile(safeFilename, 'logos');
     if (!stored) {
       return res.status(404).json({ error: 'Logo not found' });
@@ -388,6 +399,15 @@ router.get('/favicon/:filename', async (req, res) => {
     const safeFilename = path.basename(req.params.filename);
     if (!/^[a-zA-Z0-9._-]+$/i.test(safeFilename)) {
       return res.status(400).json({ error: 'Invalid favicon filename' });
+    }
+
+    // Same branding-only guard as the logo route above.
+    const brandingCheck = await query(
+      'SELECT 1 FROM reseller_profiles WHERE favicon_url = $1 LIMIT 1',
+      [`/api/resellers/favicon/${safeFilename}`]
+    );
+    if (brandingCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Favicon not found' });
     }
 
     const stored = await retrieveStoredFile(safeFilename, 'favicons');

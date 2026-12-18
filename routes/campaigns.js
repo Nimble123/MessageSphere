@@ -1156,6 +1156,9 @@ router.get('/:id', authenticate, async (req, res) => {
 // GET /api/campaigns/files/:filename - authenticated download of a campaign asset.
 // Files are never exposed through a public static directory.
 router.get('/files/:filename', authenticate, async (req, res) => {
+  if (req.user.is_team_member && !req.user.permissions?.can_view_campaigns) {
+    return res.status(403).json({ error: 'Permission Denied: Your assigned team role cannot access campaign files.' });
+  }
   const filename = path.basename(req.params.filename);
   if (!filename || filename !== req.params.filename) return res.status(400).json({ error: 'Invalid file name' });
   try {
