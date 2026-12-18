@@ -861,8 +861,15 @@ if (authFormRegister) {
         })
       });
 
+      if (res.pendingApproval || !res.token) {
+        showToast('info', 'Approval Pending', res.message || 'Your account is awaiting admin approval. You will be able to sign in once approved.');
+        if (typeof window.switchAuthMode === 'function') window.switchAuthMode('login');
+        return;
+      }
       setAuthToken(res.token);
-      if (isDemo) {
+      if (isDemo && res.demoCreditsGranted === 0) {
+        showToast('info', 'Demo Account Activated', res.message);
+      } else if (isDemo) {
         showToast('success', 'Demo Account Activated!', `Welcome, ${res.user.fullName || res.user.email}! 25 Free Trial Credits added to your wallet across GSM SMS and WhatsApp.`);
       } else if (isReseller) {
         showToast('success', 'Partner Account Created!', `Welcome to MessageSphere Reseller Network, ${res.user.fullName || res.user.email}! Your 1 Lakh credit onboarding order is awaiting verification.`);
@@ -7122,7 +7129,9 @@ function renderUsersTable() {
           </div>
         </td>
         <td style="padding:10px 14px;white-space:nowrap;">
-          ${u.isBlocked 
+          ${u.pendingApproval
+            ? '<span class="status-badge badge-pending" style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;"><i data-lucide="clock" style="width:11px;height:11px;"></i> Pending Approval</span>'
+            : u.isBlocked
             ? '<span class="status-badge badge-rejected" style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;"><i data-lucide="ban" style="width:11px;height:11px;"></i> Blocked</span>' 
             : '<span class="status-badge badge-updated" style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;"><i data-lucide="check-circle" style="width:11px;height:11px;"></i> Active</span>'}
         </td>
@@ -7159,7 +7168,7 @@ function renderUsersTable() {
                   <i data-lucide="rotate-ccw" style="width:14px;height:14px;color:#d97706;"></i> ${u.refundDestination === 'reseller' ? 'Route Refund to Client' : 'Route Refund to Reseller'}
                 </button>` : ''}
                 <button type="button" class="action-dropdown-item" onclick="closeAllDropdowns(); toggleBlockUser(${u.id})">
-                  <i data-lucide="${u.isBlocked ? 'unlock' : 'lock'}" style="width:14px;height:14px;color:${u.isBlocked ? '#10b981' : '#f59e0b'};"></i> ${u.isBlocked ? 'Unblock Account' : 'Block Account'}
+                  <i data-lucide="${u.isBlocked ? 'unlock' : 'lock'}" style="width:14px;height:14px;color:${u.isBlocked ? '#10b981' : '#f59e0b'};"></i> ${u.pendingApproval ? 'Approve Account' : u.isBlocked ? 'Unblock Account' : 'Block Account'}
                 </button>
                 <div style="height:1px;background:#e2e8f0;margin:3px 0;"></div>
                 <button type="button" class="action-dropdown-item danger" data-action="delete-user" data-user-id="${u.id}" data-email="${escapeHtml(u.email)}">
