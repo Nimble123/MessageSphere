@@ -4566,6 +4566,32 @@ window.handleDashboardCardClick = function(cardNumber) {
   }
 };
 
+// Pending-approval accounts visibility (admin): dashboard button + ops card
+// stand out (amber) whenever accounts are waiting for approval.
+function updatePendingApprovalsUI(count) {
+  const n = Number(count || 0);
+  const dashCount = document.getElementById('dash-pending-approvals-count');
+  if (dashCount) dashCount.textContent = n;
+  const btn = document.getElementById('btn-pending-approvals');
+  if (btn) {
+    btn.style.background = n > 0 ? '#dc2626' : 'rgba(255,255,255,0.12)';
+    btn.style.border = n > 0 ? '1px solid #fca5a5' : '1px solid rgba(255,255,255,0.22)';
+  }
+  const opsCard = document.getElementById('ops-pending-accounts-card');
+  if (opsCard) {
+    opsCard.style.background = n > 0 ? '#fef2f2' : '';
+    opsCard.style.border = n > 0 ? '1px solid #fca5a5' : '';
+  }
+}
+
+async function loadPendingApprovalsCount() {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  try {
+    const alerts = await apiFetch('/audit/alerts');
+    updatePendingApprovalsUI(alerts.pending_accounts);
+  } catch (_) {}
+}
+
 async function refreshDashboardMetrics() {
   if (!currentUser) return;
   const role = (currentUser.is_team_member && currentUser.parent_role) ? currentUser.parent_role : (currentUser.role || 'user');
@@ -4637,6 +4663,7 @@ async function refreshDashboardMetrics() {
       if (card4Sub) card4Sub.textContent = `${kpi.total_clients || 0} Clients · ${kpi.total_resellers || 0} Resellers`;
       if (card4Box) card4Box.innerHTML = '<i data-lucide="network" style="width:24px;height:24px;"></i>';
 
+      loadPendingApprovalsCount();
       const adminQueueCount = document.getElementById('dash-admin-queue-count');
       if (adminQueueCount) adminQueueCount.textContent = kpi.operator_queue_pending || 0;
       const topbarQueueVal = document.getElementById('topbar-queue-val');
@@ -12814,6 +12841,8 @@ async function loadOperationsAudit() {
   try {
     const [events, alerts] = await Promise.all([apiFetch('/audit/events?limit=100'), apiFetch('/audit/alerts')]);
     const setMetric = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = Number(value || 0).toLocaleString(); };
+    setMetric('ops-pending-accounts', alerts.pending_accounts);
+    updatePendingApprovalsUI(alerts.pending_accounts);
     setMetric('ops-pending-approval', alerts.pending_approval);
     setMetric('ops-awaiting-dispatch', alerts.awaiting_manual_dispatch);
     setMetric('ops-awaiting-report', alerts.awaiting_report);

@@ -2974,6 +2974,9 @@
               <button type="button" class="btn-action" onclick="toggleAdminCampaignAlertsDropdown()" style="background:#4338ca;color:#fff;border:none;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-weight:600;font-size:0.82rem;">
                 <i data-lucide="radio" style="width:14px;height:14px;color:#a5b4fc;"></i> Campaign Alerts (<span id="dash-admin-alerts-count">0</span>)
               </button>
+              <button type="button" class="btn-action" id="btn-pending-approvals" onclick="switchView('view-users')" title="Accounts awaiting admin approval — click to review" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.22);display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-weight:600;font-size:0.82rem;">
+                <i data-lucide="user-check" style="width:14px;height:14px;"></i> Pending Approvals (<span id="dash-pending-approvals-count">0</span>)
+              </button>
               <button type="button" class="btn-action" onclick="toggleAdminRemindersDropdown()" style="background:#d97706;color:#fff;border:none;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-weight:600;font-size:0.82rem;">
                 <i data-lucide="bell" style="width:14px;height:14px;"></i> Scheduled Reminders (<span id="dash-admin-reminder-count">0</span>)
               </button>
@@ -5396,8 +5399,9 @@
         <section id="view-operations" class="app-view">
           <div class="card" style="margin-bottom:18px;">
             <div class="card-header"><div><div class="card-title">Manual Operations Control</div><div class="card-desc">Every export, credit action, status decision and report reconciliation is recorded permanently.</div></div></div>
-            <div class="card-body" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
-              <div class="metric-card"><div class="metric-label">Pending Approval</div><div class="metric-value" id="ops-pending-approval">0</div></div>
+            <div class="card-body" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+              <div class="metric-card" id="ops-pending-accounts-card" onclick="switchView('view-users')" style="cursor:pointer;" title="Accounts awaiting admin approval — click to review"><div class="metric-label">Pending Approvals (Accounts)</div><div class="metric-value" id="ops-pending-accounts">0</div></div>
+              <div class="metric-card"><div class="metric-label">Pending Approval (Campaigns)</div><div class="metric-value" id="ops-pending-approval">0</div></div>
               <div class="metric-card"><div class="metric-label">Awaiting Dispatch</div><div class="metric-value" id="ops-awaiting-dispatch">0</div></div>
               <div class="metric-card"><div class="metric-label">Awaiting Report</div><div class="metric-value" id="ops-awaiting-report">0</div></div>
             </div>
