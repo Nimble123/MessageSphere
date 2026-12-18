@@ -4,6 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageSphere | Enterprise Bulk Messaging & Campaign SaaS</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('ms-theme');
+        var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -67,6 +76,20 @@
       
       --transition-fast: 0.12s cubic-bezier(0.16, 1, 0.3, 1);
       --transition-normal: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+      /* UI polish tokens: one primary (brand accent flows into --primary
+         via applyThemeAccent), one accent, neutral slate scale */
+      --accent: #0d9488;
+      --accent-light: #f0fdfa;
+      --accent-border: #99f6e4;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --text-primary: var(--slate-900);
+      --text-secondary: var(--slate-600);
+      --text-muted: #64748b;
+      --focus-ring: 0 0 0 3px var(--primary-glow);
+      --space-section: 28px;
+      --space-card: 24px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -215,11 +238,11 @@
       width: 40px;
       height: 40px;
       border-radius: var(--radius-md);
-      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-active) 100%);
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.45);
+      box-shadow: 0 4px 14px var(--primary-glow);
       color: white;
     }
     .auth-hero h1 {
@@ -468,35 +491,35 @@
 
     /* SIDEBAR (INDEPENDENT COLUMN WITH FIXED HEADER & FOOTER) */
     .app-sidebar {
-      width: 260px;
+      width: 264px;
       height: 100vh;
       max-height: 100vh;
-      background: #0f172a;
-      color: white;
+      background: var(--surface);
+      color: var(--slate-800);
       display: flex;
       flex-direction: column;
       flex-shrink: 0;
-      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      border-right: 1px solid var(--border-color);
       position: relative;
       z-index: 60;
       overflow: hidden;
     }
     .sidebar-header {
-      padding: 20px 20px;
+      padding: 22px 20px 18px;
       display: flex;
       align-items: center;
       gap: 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      border-bottom: 1px solid var(--slate-100);
       flex-shrink: 0;
     }
     .sidebar-header .brand-title {
       font-size: 1.15rem;
       font-weight: 700;
       letter-spacing: -0.4px;
-      color: #ffffff;
+      color: var(--slate-900);
     }
     .sidebar-nav {
-      padding: 16px 12px;
+      padding: 14px 12px 20px;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -512,45 +535,57 @@
       background: transparent;
     }
     .sidebar-nav::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.12);
+      background: var(--slate-200);
       border-radius: 4px;
     }
     .sidebar-nav::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.25);
+      background: var(--slate-300);
     }
     .nav-category {
       font-size: 0.68rem;
       font-weight: 700;
-      color: #64748b;
+      color: var(--slate-400);
       text-transform: uppercase;
-      letter-spacing: 0.6px;
-      padding: 12px 10px 4px;
+      letter-spacing: 0.08em;
+      padding: 18px 12px 6px;
     }
+    .sidebar-nav > .nav-category:first-child { padding-top: 4px; }
     .nav-item {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 9px 12px;
-      border-radius: var(--radius-sm);
-      color: #94a3b8;
-      font-size: 0.88rem;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      color: var(--slate-600);
+      font-size: 0.9rem;
       font-weight: 500;
       cursor: pointer;
-      transition: all var(--transition-fast);
+      transition: background-color var(--transition-fast), color var(--transition-fast);
       user-select: none;
+      position: relative;
     }
     .nav-item:hover {
-      background: rgba(255, 255, 255, 0.06);
-      color: #ffffff;
-      transform: translateX(3px);
+      background: var(--slate-100);
+      color: var(--slate-900);
     }
     .nav-item.active {
-      background: var(--primary);
-      color: #ffffff;
+      background: var(--primary-light);
+      color: var(--primary);
       font-weight: 600;
-      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
-      transform: none;
     }
+    .nav-item.active::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--primary);
+    }
+    .nav-item .nav-icon { color: var(--slate-400); transition: color var(--transition-fast); }
+    .nav-item:hover .nav-icon { color: var(--slate-600); }
+    .nav-item.active .nav-icon { color: var(--primary); }
     .nav-icon {
       width: 18px;
       height: 18px;
@@ -560,9 +595,9 @@
       flex-shrink: 0;
     }
     .sidebar-user {
-      padding: 14px 16px;
-      background: #090d16;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 16px;
+      background: var(--surface-muted);
+      border-top: 1px solid var(--slate-100);
       display: flex;
       align-items: center;
       gap: 10px;
@@ -572,7 +607,7 @@
       width: 36px;
       height: 36px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #4f46e5, #ec4899);
+      background: linear-gradient(135deg, var(--primary), var(--accent));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -586,9 +621,9 @@
       min-width: 0;
     }
     .user-email-text {
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       font-weight: 600;
-      color: white;
+      color: var(--slate-800);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -603,9 +638,9 @@
       margin-top: 2px;
       letter-spacing: 0.4px;
     }
-    .role-admin { background: #581c87; color: #f3e8ff; border: 1px solid #7e22ce; }
-    .role-reseller { background: #064e3b; color: #d1fae5; border: 1px solid #059669; }
-    .role-user { background: #1e3a8a; color: #dbeafe; border: 1px solid #2563eb; }
+    .role-admin { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
+    .role-reseller { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+    .role-user { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
     .btn-icon-logout {
       background: none;
       color: var(--slate-400);
@@ -617,7 +652,7 @@
       align-items: center;
       justify-content: center;
     }
-    .btn-icon-logout:hover { color: #f87171; background: rgba(239, 68, 68, 0.12); }
+    .btn-icon-logout:hover { color: var(--danger-dark); background: var(--danger-light); }
 
     /* MAIN CONTENT WRAPPER (INDEPENDENT CONTENT SCROLL) */
     .app-main {
@@ -2593,6 +2628,324 @@
       .wizard-step-indicator { min-width: 0; overflow-wrap: anywhere; }
       .phone-mockup { max-width: 100%; }
     }
+
+    /* ============================================================
+       UI POLISH LAYER (visual only)
+       Cards, typography, tables, badges, empty states, micro-
+       interactions. Uses design tokens so dark mode can re-theme
+       by overriding variables.
+       ============================================================ */
+    ::selection { background: var(--primary-border); color: var(--slate-900); }
+    body { letter-spacing: -0.01em; }
+    .view-container { padding: 32px 32px 48px; }
+    .app-main { background: var(--surface-muted); }
+    .main-topbar { padding: 12px 32px; box-shadow: none; }
+    .topbar-title-area h2 { font-size: 1.35rem; letter-spacing: -0.02em; }
+    .topbar-title-area .breadcrumb { font-size: 0.8rem; color: var(--text-muted); }
+
+    /* Cards & metrics */
+    .card { border-radius: 16px; margin-bottom: var(--space-section); }
+    .card-header { padding: 20px 24px; }
+    .card-title { font-size: 1.05rem; letter-spacing: -0.01em; }
+    .card-desc { font-size: 0.85rem; line-height: 1.5; margin-top: 3px; }
+    .card-body { padding: 24px; }
+    .metrics-grid { gap: 20px; margin-bottom: var(--space-section); }
+    .metric-card { padding: 22px; border-radius: 16px; gap: 18px; align-items: flex-start; }
+    .metric-icon-box { width: 52px; height: 52px; border-radius: 14px; }
+    .metric-icon-indigo { background: var(--primary-light); color: var(--primary); border-color: var(--primary-border); }
+    .metric-data h4, .metric-label {
+      font-size: 0.72rem; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px;
+    }
+    .metric-data .metric-value, .metric-value {
+      font-size: 2rem; font-weight: 800; line-height: 1.1;
+      letter-spacing: -0.03em; color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .metric-sub { font-size: 0.82rem; color: var(--text-muted); line-height: 1.45; margin-top: 6px; }
+    .metric-title { letter-spacing: 0.07em !important; }
+    /* Billing KPI cards (inline styles set size; hierarchy via classes) */
+    .metric-card .metric-value { font-variant-numeric: tabular-nums; }
+
+    /* Tables */
+    th { padding: 12px 18px; font-size: 0.7rem; letter-spacing: 0.07em; background: var(--surface-muted); }
+    td { padding: 15px 18px; font-size: 0.9rem; line-height: 1.45; }
+    tbody tr { transition: background-color var(--transition-fast); }
+    tbody tr:hover td { background-color: var(--surface-muted); }
+
+    /* Unified status badges */
+    .status-badge { padding: 4px 11px; font-size: 0.76rem; font-weight: 600; gap: 6px; }
+    .status-badge::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+      background: currentColor; flex-shrink: 0;
+    }
+    .badge-approved, .badge-updated, .badge-valid {
+      background: var(--success-light); color: var(--success-dark); border: 1px solid var(--success-border);
+    }
+    .badge-rejected, .badge-invalid {
+      background: var(--danger-light); color: var(--danger-dark); border: 1px solid var(--danger-border);
+    }
+    .badge-submitted {
+      background: var(--warning-light); color: var(--warning-dark); border: 1px solid var(--warning-border);
+    }
+    .badge-completed {
+      background: var(--info-light); color: var(--info-dark); border: 1px solid var(--info-border);
+    }
+    .badge-neutral { background: var(--slate-100); color: var(--slate-600); border: 1px solid var(--slate-200); }
+
+    /* Empty states */
+    .empty-state-box { padding: 56px 24px; gap: 2px; }
+    .empty-state-icon {
+      width: 64px; height: 64px; margin-bottom: 18px;
+      background: var(--primary-light); color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+    .empty-state-title { font-size: 1.05rem; letter-spacing: -0.01em; margin-bottom: 6px; }
+    .empty-state-desc { font-size: 0.9rem; line-height: 1.55; max-width: 380px; margin-bottom: 20px; }
+
+    /* Buttons & inputs */
+    .btn-action { padding: 8px 14px; border-radius: 10px; font-size: 0.84rem; }
+    .btn-primary, .btn-action-primary { box-shadow: 0 1px 2px rgba(15,23,42,0.08), 0 6px 16px -6px var(--primary-glow); }
+    .btn-primary:hover, .btn-action-primary:hover { transform: translateY(-1px); }
+    .btn-primary:active, .btn-action-primary:active { transform: translateY(0) scale(0.98); }
+    /* Remove the repeating shine sweep: premium is quiet */
+    .btn-action-primary::after, .btn-new-campaign-top::after, .btn-primary::after { display: none; }
+    input[type="text"]:focus, input[type="password"]:focus, input[type="email"]:focus,
+    input[type="number"]:focus, input[type="date"]:focus, input[type="tel"]:focus,
+    input[type="search"]:focus, textarea:focus, select:focus {
+      border-color: var(--primary) !important;
+      box-shadow: var(--focus-ring) !important;
+    }
+    button:focus-visible, a:focus-visible, .nav-item:focus-visible,
+    .tab-pill:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--primary) !important; outline-offset: 2px;
+    }
+    .tab-pill { padding: 7px 14px; border-radius: 8px; }
+    .tab-pill.active { color: var(--primary); }
+    .view-tab-bar .tab-pill { padding: 9px 18px; }
+
+    /* Toasts & modals */
+    .toast { border-radius: 14px; padding: 16px 18px; border-left-width: 3px; }
+    .toast.success .toast-icon { color: var(--success-dark); }
+    .toast.error .toast-icon { color: var(--danger-dark); }
+    .toast.warning .toast-icon { color: var(--warning-dark); }
+    .modal-card { border-radius: 20px !important; box-shadow: var(--shadow-xl); }
+    .modal-header-saas, .modal-header { padding: 22px 26px !important; }
+    .modal-body-saas, .modal-body { padding: 26px !important; }
+    .modal-footer-saas, .modal-footer { padding: 18px 26px !important; }
+
+    /* View entrance: gentle fade only */
+    .app-view.active { animation: viewFadeIn 0.24s ease both; }
+    @keyframes viewFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    @media (max-width: 768px) {
+      .view-container { padding: 18px 14px 88px; }
+      .main-topbar { padding: 12px 16px; }
+      .card-body { padding: 18px; }
+      .card-header { padding: 16px 18px; }
+      .metric-card { padding: 18px; }
+      .metric-data .metric-value, .metric-value { font-size: 1.7rem; }
+      .empty-state-box { padding: 40px 18px; }
+    }
+
+    /* ============================================================
+       DARK MODE (toggle; light is default)
+       Variable-driven: surfaces/text/borders flip, brand accent
+       (--primary) keeps flowing from white-label branding.
+       ============================================================ */
+    .theme-toggle-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+      background: var(--surface); color: var(--slate-600);
+      border: 1px solid var(--border-color);
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+    }
+    .theme-toggle-btn:hover { background: var(--slate-100); color: var(--slate-900); }
+    html[data-theme="dark"] {
+      --surface: #111827;
+      --surface-muted: #0b1220;
+      --card-bg: #111827;
+      --border-color: #1f2a3d;
+      --slate-50: #0f172a;
+      --slate-100: #16213a;
+      --slate-150: #1a2745;
+      --slate-200: #22304f;
+      --slate-300: #334155;
+      --slate-400: #7d8da6;
+      --slate-500: #94a3b8;
+      --slate-600: #b6c2d4;
+      --slate-700: #d3dcea;
+      --slate-800: #e6edf7;
+      --slate-900: #f4f7fc;
+      --text-primary: #f4f7fc;
+      --text-secondary: #c3cfe0;
+      --text-muted: #9fb0c7;
+      --primary-light: rgba(129, 140, 248, 0.14);
+      --success-light: rgba(16, 185, 129, 0.14);
+      --success-border: rgba(16, 185, 129, 0.4);
+      --success-dark: #6ee7b7;
+      --warning-light: rgba(245, 158, 11, 0.14);
+      --warning-border: rgba(245, 158, 11, 0.4);
+      --warning-dark: #fcd34d;
+      --danger-light: rgba(239, 68, 68, 0.14);
+      --danger-border: rgba(239, 68, 68, 0.4);
+      --danger-dark: #fca5a5;
+      --info-light: rgba(14, 165, 233, 0.14);
+      --info-border: rgba(14, 165, 233, 0.4);
+      --info-dark: #7dd3fc;
+      --shadow-card: 0 0 0 1px rgba(255,255,255,0.04), 0 2px 8px rgba(0,0,0,0.35);
+      --shadow-card-hover: 0 0 0 1px rgba(129,140,248,0.35), 0 10px 28px -6px rgba(0,0,0,0.5);
+      color-scheme: dark;
+    }
+    html[data-theme="dark"] body { background-color: var(--surface-muted); color: var(--slate-800); }
+    html[data-theme="dark"] .app-main { background: var(--surface-muted); }
+    html[data-theme="dark"] .app-sidebar,
+    html[data-theme="dark"] .main-topbar,
+    html[data-theme="dark"] .card,
+    html[data-theme="dark"] .metric-card,
+    html[data-theme="dark"] .modal-card,
+    html[data-theme="dark"] .toast,
+    html[data-theme="dark"] .action-dropdown-menu,
+    html[data-theme="dark"] .slide-drawer {
+      background: var(--surface) !important;
+      border-color: var(--border-color) !important;
+      color: var(--slate-800);
+    }
+    html[data-theme="dark"] .card-header,
+    html[data-theme="dark"] .modal-header-saas,
+    html[data-theme="dark"] .modal-header,
+    html[data-theme="dark"] .modal-footer-saas,
+    html[data-theme="dark"] .modal-footer { background: var(--surface) !important; border-color: var(--border-color) !important; }
+    html[data-theme="dark"] .sidebar-user { background: var(--surface-muted); border-top-color: var(--border-color); }
+    html[data-theme="dark"] .sidebar-header { border-bottom-color: var(--border-color); }
+    html[data-theme="dark"] .nav-item { color: var(--slate-600); }
+    html[data-theme="dark"] .nav-item:hover { background: var(--slate-100); color: var(--slate-900); }
+    html[data-theme="dark"] .nav-item.active { background: var(--primary-light); color: #c7d2fe; }
+    html[data-theme="dark"] .nav-item.active .nav-icon { color: #a5b4fc; }
+    html[data-theme="dark"] th { background: var(--surface-muted); color: var(--slate-500); }
+    html[data-theme="dark"] td { color: var(--slate-700); border-bottom-color: var(--border-color); }
+    html[data-theme="dark"] tbody tr:hover td { background-color: var(--slate-50); color: var(--slate-900); }
+    html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea,
+    html[data-theme="dark"] .form-input, html[data-theme="dark"] .search-input {
+      background: var(--surface-muted) !important;
+      color: var(--slate-800) !important;
+      border-color: var(--border-color) !important;
+    }
+    html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color: var(--slate-400); }
+    html[data-theme="dark"] .btn-action-secondary, html[data-theme="dark"] .credit-pill,
+    html[data-theme="dark"] .btn-sidebar-toggle, html[data-theme="dark"] .theme-toggle-btn {
+      background: var(--surface-muted); color: var(--slate-700); border-color: var(--border-color);
+    }
+    html[data-theme="dark"] .tab-pills { background: var(--slate-100); }
+    html[data-theme="dark"] .tab-pill.active { background: var(--surface); color: var(--slate-900); }
+    html[data-theme="dark"] .empty-state-icon { background: var(--primary-light); border-color: var(--primary-border); }
+    html[data-theme="dark"] .auth-form-wrapper { background: var(--surface-muted); }
+    html[data-theme="dark"] .badge-neutral { background: var(--slate-100); color: var(--slate-600); border-color: var(--slate-200); }
+    html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: var(--slate-300); }
+    html[data-theme="dark"] ::selection { background: rgba(129,140,248,0.4); color: #ffffff; }
+    @media (max-width: 640px) {
+      html[data-theme="dark"] table tbody tr { background: var(--surface); border-color: var(--border-color); }
+      html[data-theme="dark"] table tbody td { border-bottom-color: var(--border-color); }
+    }
+
+    /* ============================================================
+       LOGIN REDESIGN + MOBILE BOTTOM NAV (visual only)
+       ============================================================ */
+    .auth-banner {
+      background:
+        radial-gradient(circle at 85% 10%, var(--primary-light) 0%, transparent 55%),
+        radial-gradient(circle at 10% 90%, var(--accent-light) 0%, transparent 50%),
+        linear-gradient(160deg, #ffffff 0%, var(--surface-muted) 100%);
+      color: var(--slate-800);
+      border-right: 1px solid var(--border-color);
+      padding: 56px 60px;
+      gap: 36px;
+    }
+    .auth-brand { color: var(--slate-900); }
+    .auth-hero h1 { color: var(--slate-900); font-size: 2.7rem; letter-spacing: -0.03em; line-height: 1.12; }
+    .auth-hero p { color: var(--text-secondary); font-size: 1.02rem; }
+    .feature-item { color: var(--slate-700); }
+    .feature-check { background: var(--accent-light); border-color: var(--accent-border); color: var(--accent); }
+    .auth-footer-note { color: var(--text-muted); }
+    .auth-form-wrapper { background: var(--surface); padding: 48px; }
+    .auth-card { max-width: 440px; }
+    .auth-header h2 { letter-spacing: -0.02em; }
+    .auth-tabs { border-radius: 12px; padding: 5px; }
+    .auth-tab { padding: 10px 12px; border-radius: 9px; }
+    .auth-phone-wrap { display: flex; justify-content: flex-start; }
+    .auth-phone {
+      width: 300px; max-width: 100%;
+      background: #ffffff; border: 1px solid var(--border-color);
+      border-radius: 36px; padding: 14px 14px 18px;
+      box-shadow: 0 24px 48px -16px rgba(15,23,42,0.18), 0 0 0 6px #f1f5f9;
+      transform: rotate(-2deg);
+    }
+    .auth-phone-notch { width: 96px; height: 5px; border-radius: 999px; background: var(--slate-200); margin: 2px auto 14px; }
+    .auth-phone-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--slate-100); }
+    .auth-phone-head strong { display: block; font-size: 0.9rem; color: var(--slate-900); line-height: 1.2; }
+    .auth-phone-head small { color: var(--accent); font-size: 0.74rem; font-weight: 600; }
+    .auth-phone-avatar {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      background: var(--accent-light); color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .auth-phone-chat { background: #ece5dd; border-radius: 16px; padding: 14px 12px; margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .auth-bubble {
+      background: #dcf8c6; color: #1f2c34; font-size: 0.84rem; line-height: 1.45;
+      border-radius: 10px 10px 2px 10px; padding: 9px 11px; max-width: 92%;
+      align-self: flex-end; box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+    }
+    .auth-bubble-meta { display: block; text-align: right; font-size: 0.66rem; color: #667781; margin-top: 4px; }
+    .auth-ticks { color: #53bdeb; font-weight: 700; }
+    .auth-bubble-btn { background: #ffffff; color: #00a884; font-weight: 600; text-align: center; border-radius: 8px; padding: 8px; }
+    .auth-phone-stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
+    .auth-phone-stats span { font-size: 0.74rem; color: var(--text-muted); text-align: center; flex: 1; }
+    .auth-phone-stats strong { display: block; font-size: 0.98rem; color: var(--slate-900); font-variant-numeric: tabular-nums; }
+    html[data-theme="dark"] .auth-banner {
+      background:
+        radial-gradient(circle at 85% 10%, rgba(129,140,248,0.16) 0%, transparent 55%),
+        linear-gradient(160deg, #0f172a 0%, #0b1220 100%);
+      border-right-color: var(--border-color);
+    }
+    html[data-theme="dark"] .auth-phone { background: var(--surface); box-shadow: 0 24px 48px -16px rgba(0,0,0,0.6), 0 0 0 6px #1e293b; }
+    html[data-theme="dark"] .auth-phone-chat { background: #0b141a; }
+    html[data-theme="dark"] .auth-bubble { background: #005c4b; color: #e7ffdb; }
+    html[data-theme="dark"] .auth-bubble-meta { color: #8696a0; }
+    html[data-theme="dark"] .auth-bubble-btn { background: #1f2c34; color: #00a884; }
+    @media (max-width: 1180px) { .auth-phone-wrap { display: none; } }
+
+    /* Mobile bottom navigation */
+    .mobile-bottom-nav { display: none; }
+    @media (max-width: 768px) {
+      .mobile-bottom-nav {
+        display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9000;
+        background: var(--surface); border-top: 1px solid var(--border-color);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+        box-shadow: 0 -6px 24px rgba(15,23,42,0.08);
+      }
+      .mbn-item {
+        flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+        background: none; border: none; padding: 7px 2px; border-radius: 12px;
+        color: var(--slate-500); font-size: 0.68rem; font-weight: 600; min-height: 52px;
+      }
+      .mbn-item.active { color: var(--primary); background: var(--primary-light); }
+      html[data-theme="dark"] .mbn-item.active { color: #c7d2fe; }
+    }
+
+    /* Skeleton loading + premium empty states */
+    .metrics-grid.is-skeleton-loading .metric-card { position: relative; overflow: hidden; }
+    .metrics-grid.is-skeleton-loading .metric-value,
+    .metrics-grid.is-skeleton-loading .metric-sub { color: transparent !important; }
+    .metrics-grid.is-skeleton-loading .metric-value {
+      background: linear-gradient(90deg, var(--slate-100) 25%, var(--slate-150) 50%, var(--slate-100) 75%);
+      background-size: 200% 100%; animation: skeletonPulse 1.4s infinite ease-in-out;
+      border-radius: 8px; min-width: 84px; min-height: 34px;
+    }
+    .empty-state-icon { box-shadow: 0 0 0 10px var(--primary-light); }
+    .empty-state-box .btn-primary, .empty-state-box .btn-action-primary {
+      width: auto; padding: 11px 22px; border-radius: 12px; font-size: 0.92rem;
+    }
+    td .empty-state-box { padding: 44px 20px; }
   </style>
   <script>
     // Robust password visibility toggle (immediately available before deferred bundles load)
@@ -2669,6 +3022,24 @@
           <div class="feature-item"><div class="feature-check"><i data-lucide="check" style="width:13px;height:13px;"></i></div> A clear report for every message — how many were sent and how many were delivered</div>
           <div class="feature-item"><div class="feature-check"><i data-lucide="check" style="width:13px;height:13px;"></i></div> Blocked (DND) numbers are removed automatically</div>
           <div class="feature-item"><div class="feature-check"><i data-lucide="check" style="width:13px;height:13px;"></i></div> Resellers get a portal with their own name and logo</div>
+        </div>
+      </div>
+      <div class="auth-phone-wrap" aria-hidden="true">
+        <div class="auth-phone">
+          <div class="auth-phone-notch"></div>
+          <div class="auth-phone-head">
+            <span class="auth-phone-avatar"><i data-lucide="store" style="width:15px;height:15px;"></i></span>
+            <span><strong>Your Business</strong><small>online</small></span>
+          </div>
+          <div class="auth-phone-chat">
+            <div class="auth-bubble">Hello Priya, our festive sale is live — up to 40% off today only.<span class="auth-bubble-meta">10:24 AM <span class="auth-ticks">✓✓</span></span></div>
+            <div class="auth-bubble auth-bubble-btn">Shop now</div>
+          </div>
+          <div class="auth-phone-stats">
+            <span><strong>2,480</strong> sent</span>
+            <span><strong>2,391</strong> delivered</span>
+            <span><strong>318</strong> clicks</span>
+          </div>
         </div>
       </div>
       <div class="auth-footer-note">
@@ -3003,58 +3374,52 @@
           <span class="nav-icon"><i data-lucide="layout-dashboard" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">Dashboard</span>
         </div>
-        <div class="nav-item" data-view="view-reports" id="nav-item-reports">
-          <span class="nav-icon"><i data-lucide="bar-chart-3" style="width:18px;height:18px;color:#4f46e5;"></i></span>
-          <span class="nav-text">Reports</span>
-        </div>
 
-        <div class="nav-category">WhatsApp Messaging</div>
+        <div class="nav-category">Send</div>
         <div class="nav-item" data-view="view-new-campaign">
-          <span class="nav-icon"><i data-lucide="message-circle" style="width:18px;height:18px;color:#22c55e;"></i></span>
+          <span class="nav-icon"><i data-lucide="message-circle" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">New WhatsApp Campaign</span>
         </div>
         <div class="nav-item" data-view="view-campaigns" onclick="if(window.setCampaignChannelScope)window.setCampaignChannelScope('whatsapp')">
-          <span class="nav-icon"><i data-lucide="messages-square" style="width:18px;height:18px;color:#16a34a;"></i></span>
+          <span class="nav-icon"><i data-lucide="messages-square" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">WhatsApp Campaigns</span>
         </div>
-
-        <div class="nav-category">SMS Campaigns</div>
         <div class="nav-item" data-view="view-sms-new">
-          <span class="nav-icon"><i data-lucide="send" style="width:18px;height:18px;color:#6366f1;"></i></span>
+          <span class="nav-icon"><i data-lucide="send" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">New SMS Campaign</span>
         </div>
         <div class="nav-item" data-view="view-sms">
-          <span class="nav-icon"><i data-lucide="radio" style="width:18px;height:18px;color:#6366f1;"></i></span>
+          <span class="nav-icon"><i data-lucide="radio" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">SMS Campaigns</span>
-        </div>
-
-        <div class="nav-category">Audience & Templates</div>
-        <div class="nav-item" data-view="view-contacts">
-          <span class="nav-icon"><i data-lucide="book-user" style="width:18px;height:18px;"></i></span>
-          <span class="nav-text">Contacts</span>
         </div>
         <div class="nav-item" data-view="view-templates">
           <span class="nav-icon"><i data-lucide="file-text" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">Templates</span>
         </div>
-        <div class="nav-item" data-view="view-links">
-          <span class="nav-icon"><i data-lucide="link-2" style="width:18px;height:18px;color:#0891b2;"></i></span>
-          <span class="nav-text">Link Clicks</span>
+        <div class="nav-item" data-view="view-contacts">
+          <span class="nav-icon"><i data-lucide="book-user" style="width:18px;height:18px;"></i></span>
+          <span class="nav-text">Contacts</span>
         </div>
 
-        <div class="nav-category" id="nav-category-credits">Billing & Credits</div>
+        <div class="nav-category">Grow</div>
+        <div class="nav-item" data-view="view-reports" id="nav-item-reports">
+          <span class="nav-icon"><i data-lucide="bar-chart-3" style="width:18px;height:18px;"></i></span>
+          <span class="nav-text">Reports</span>
+        </div>
         <div class="nav-item" data-view="view-credits" id="nav-item-credits">
           <span class="nav-icon"><i data-lucide="wallet" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">Credits</span>
         </div>
+        <div class="nav-item" data-view="view-links">
+          <span class="nav-icon"><i data-lucide="link-2" style="width:18px;height:18px;"></i></span>
+          <span class="nav-text">Link Clicks</span>
+        </div>
 
-        <div class="nav-category" id="nav-category-people">Organization & Staff</div>
+        <div class="nav-category">Manage</div>
         <div class="nav-item" data-view="view-people" id="nav-item-people">
           <span class="nav-icon"><i data-lucide="users" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">People</span>
         </div>
-        
-        <div class="nav-category admin-only" style="display:none;">Administration</div>
         <div class="nav-item super-admin-only" data-view="view-operations" style="display:none;">
           <span class="nav-icon"><i data-lucide="shield-check" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">Activity Log</span>
@@ -3063,8 +3428,6 @@
           <span class="nav-icon"><i data-lucide="palette" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">My Brand</span>
         </div>
-        
-        <div class="nav-category">Settings</div>
         <div class="nav-item" data-view="view-settings">
           <span class="nav-icon"><i data-lucide="settings" style="width:18px;height:18px;"></i></span>
           <span class="nav-text">Account Settings</span>
@@ -3084,6 +3447,25 @@
         </button>
       </div>
     </aside>
+
+    <!-- Mobile bottom navigation (phone only) -->
+    <nav class="mobile-bottom-nav" aria-label="Primary">
+      <button type="button" class="mbn-item" data-bottom-view="view-dashboard" onclick="switchView('view-dashboard')">
+        <i data-lucide="layout-dashboard" style="width:20px;height:20px;"></i><span>Home</span>
+      </button>
+      <button type="button" class="mbn-item" data-bottom-view="view-campaigns" onclick="switchView('view-campaigns')">
+        <i data-lucide="messages-square" style="width:20px;height:20px;"></i><span>Campaigns</span>
+      </button>
+      <button type="button" class="mbn-item" id="mbn-item-credits" data-bottom-view="view-credits" onclick="switchView('view-credits')">
+        <i data-lucide="wallet" style="width:20px;height:20px;"></i><span>Credits</span>
+      </button>
+      <button type="button" class="mbn-item" id="mbn-item-reports" data-bottom-view="view-reports" onclick="switchView('view-reports')">
+        <i data-lucide="bar-chart-3" style="width:20px;height:20px;"></i><span>Reports</span>
+      </button>
+      <button type="button" class="mbn-item" onclick="openMobileSidebar()">
+        <i data-lucide="menu" style="width:20px;height:20px;"></i><span>More</span>
+      </button>
+    </nav>
 
     <!-- MAIN AREA -->
     <main class="app-main">
@@ -3114,6 +3496,9 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button type="button" id="btn-theme-toggle" class="theme-toggle-btn" title="Toggle dark mode" aria-label="Toggle dark mode" onclick="toggleTheme()">
+            <i data-lucide="moon" style="width:17px;height:17px;"></i>
+          </button>
           <!-- Admin Real-Time Campaign Intent Alerts Bell & Dropdown -->
           <div style="position:relative;" id="topbar-alerts-wrapper">
             <button type="button" id="btn-admin-campaign-alerts" class="credit-pill" style="display:none;cursor:pointer;background:#ffffff;border:1px solid #c7d2fe;padding:5px 10px;gap:6px;" title="Real-time Campaign Intent Alerts" onclick="toggleAdminCampaignAlertsDropdown()">
@@ -3547,7 +3932,7 @@
               <div class="card-header">
                 <div>
                   <div class="card-title">Campaign Dispatch Trends</div>
-                  <div class="card-desc">Volume of messages processed across recent campaigns</div>
+                  <div class="card-desc" id="dash-trend-desc">Volume of messages processed across recent campaigns</div>
                 </div>
                 <div style="font-size:0.8rem;color:var(--slate-500);display:flex;align-items:center;gap:6px;">
                   <span style="display:inline-block;width:10px;height:10px;background:#4f46e5;border-radius:50%;"></span> Messages

@@ -449,6 +449,10 @@ function applyMergedNavVisibility(visibility) {
     const navItem = document.getElementById(`nav-item-${group}`);
     const navCategory = document.getElementById(`nav-category-${group}`);
     if (navItem) navItem.style.display = anyVisible ? 'flex' : 'none';
+    if (group === 'credits') {
+      const mbnCredits = document.getElementById('mbn-item-credits');
+      if (mbnCredits) mbnCredits.style.display = anyVisible ? '' : 'none';
+    }
     if (navCategory) navCategory.style.display = anyVisible ? 'block' : 'none';
   });
 }
@@ -505,6 +509,23 @@ window.renderTableSkeleton = function(tbodyId, colCount = 8, rowCount = 4) {
   tbody.innerHTML = rows.join('');
 };
 
+// ---- Theme (dark mode toggle; light default, system preference first time) ----
+function syncThemeToggleIcon() {
+  const btn = document.getElementById('btn-theme-toggle');
+  if (!btn) return;
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  btn.innerHTML = '<i data-lucide="' + (dark ? 'sun' : 'moon') + '" style="width:17px;height:17px;"></i>';
+  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+}
+window.toggleTheme = function () {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('ms-theme', next); } catch (e) { /* private mode */ }
+  syncThemeToggleIcon();
+};
+document.addEventListener('DOMContentLoaded', syncThemeToggleIcon);
+
 window.switchView = function(viewId) {
   viewId = resolveMergedView(viewId);
   const mergedGroup = mergedGroupOfView[viewId];
@@ -519,6 +540,9 @@ window.switchView = function(viewId) {
     const navViewId = mergedGroup ? `view-${mergedGroup}` : viewId;
     const activeNav = document.querySelector(`.nav-item[data-view="${navViewId}"]`);
     if (activeNav) activeNav.classList.add('active');
+    document.querySelectorAll('.mbn-item[data-bottom-view]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.bottomView === navViewId);
+    });
 
     document.querySelectorAll('.merged-tab').forEach(btn => {
       const isActive = btn.dataset.tabView === viewId;
@@ -1136,6 +1160,8 @@ function handleLoginSuccess(user) {
   if (reportsNav) {
     const canViewReports = !(user.isTeamMember && user.permissions && !user.permissions.can_view_campaigns);
     reportsNav.style.display = canViewReports ? 'flex' : 'none';
+    const mbnReports = document.getElementById('mbn-item-reports');
+    if (mbnReports) mbnReports.style.display = canViewReports ? '' : 'none';
   }
 
   // Sub-User Team Member Granular Role Boundaries:
@@ -5002,6 +5028,8 @@ function renderGetStartedChecklist(role, kpi) {
 
 async function refreshDashboardMetrics() {
   if (!currentUser) return;
+  const metricsGrid = document.querySelector('#view-dashboard .metrics-grid');
+  if (metricsGrid && !metricsGrid.dataset.loadedOnce) metricsGrid.classList.add('is-skeleton-loading');
   const role = (currentUser.isTeamMember && currentUser.parentRole) ? currentUser.parentRole : (currentUser.role || 'user');
 
   // 1. Role-Adaptive Quick Action Strips
@@ -5131,11 +5159,13 @@ async function refreshDashboardMetrics() {
       if (card4Box) card4Box.innerHTML = '<i data-lucide="wallet" style="width:24px;height:24px;"></i>';
     }
 
+    if (metricsGrid) { metricsGrid.classList.remove('is-skeleton-loading'); metricsGrid.dataset.loadedOnce = '1'; }
     renderGetStartedChecklist(role, kpi);
     if (window.lucide) lucide.createIcons();
 
     // Render charts with atomic KPI values & ordered timeline campaigns
     renderDashboardCharts(reportData.timelineCampaigns || allCampaigns || [], kpi);
+    loadDashboardTrend();
     renderRecentDashboardCampaigns(reportData.recentCampaigns || allCampaigns || []);
 
   } catch (err) {
@@ -5144,6 +5174,48 @@ async function refreshDashboardMetrics() {
 }
 
 // Global Chart references to allow proper updating without destroy flicker
+// Last-7-days sent/delivered trend (real data from /api/reports/trend).
+// Updates the volume chart in place; silently keeps campaign timeline on error.
+async function loadDashboardTrend() {
+  try {
+    const res = await fetch('/api/reports/trend?days=7', {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const rows = Array.isArray(data.trend) ? data.trend : [];
+    if (!rows.length || typeof Chart === 'undefined' || !volumeTrendChart) return;
+    const labels = rows.map(r => new Date(r.day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
+    volumeTrendChart.data.labels = labels;
+    volumeTrendChart.data.datasets = [
+      {
+        label: 'Sent',
+        data: rows.map(r => r.sent),
+        borderColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#4f46e5',
+        backgroundColor: 'rgba(79, 70, 229, 0.08)',
+        borderWidth: 2.5, fill: true, tension: 0.35, pointRadius: 3, pointHoverRadius: 5
+      },
+      {
+        label: 'Delivered',
+        data: rows.map(r => r.delivered),
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.06)',
+        borderWidth: 2.5, fill: true, tension: 0.35, pointRadius: 3, pointHoverRadius: 5
+      }
+    ];
+    if (volumeTrendChart.options.plugins) {
+      volumeTrendChart.options.plugins.legend = { display: true, labels: { boxWidth: 10, font: { size: 11 } } };
+      volumeTrendChart.options.plugins.tooltip = {
+        backgroundColor: '#0f172a', padding: 10, cornerRadius: 8,
+        callbacks: { label: (item) => `${item.dataset.label}: ${Number(item.parsed.y || 0).toLocaleString('en-IN')}` }
+      };
+    }
+    volumeTrendChart.update('none');
+    const desc = document.getElementById('dash-trend-desc');
+    if (desc) desc.textContent = 'Messages sent and delivered in the last 7 days';
+  } catch (e) { /* keep campaign timeline chart */ }
+}
+
 let volumeTrendChart = null;
 let deliveryRatioChart = null;
 
