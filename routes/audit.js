@@ -39,7 +39,13 @@ router.get('/alerts', authenticate, requireRoles('admin'), async (req, res) => {
         COUNT(*) FILTER (WHERE status = 'Completed')::int AS awaiting_report
       FROM campaigns
     `);
-    return res.json(result.rows[0]);
+    const pendingAccounts = await query(
+      'SELECT COUNT(*)::int AS pending_accounts FROM users WHERE pending_approval = TRUE'
+    );
+    return res.json({
+      ...result.rows[0],
+      pending_accounts: pendingAccounts.rows[0].pending_accounts
+    });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load operations alerts' });
   }

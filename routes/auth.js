@@ -8,6 +8,7 @@ const { logAudit } = require('../services/audit');
 const { hashPassword, comparePassword } = require('../services/hasher');
 const { isValidEmail, normalizePhoneNumber } = require('../services/telecom');
 const { isDisposableEmail, needsPendingApproval, demoGrantDecision, hashIp, MAX_ACCOUNTS_PER_PHONE } = require('../services/registrationGuard');
+const { dispatchPendingApprovalAlert } = require('../services/notifications');
 
 // Anti-brute force rate limiters
 const loginLimiter = rateLimit({
@@ -529,6 +530,21 @@ router.post('/register', registerLimiter, async (req, res) => {
     });
 
     await client.query('COMMIT');
+
+    // Notify admin instantly (Telegram/webhook if configured) that an
+    // account is waiting for approval. Fire-and-forget: registration
+    // response never depends on alert delivery.
+    if (pendingApproval) {
+      dispatchPendingApprovalAlert({
+        accountType: isResellerSignup ? 'reseller' : 'client',
+        userId: newUser.id,
+        name: newUser.full_name,
+        company: newUser.company_name,
+        email: newUser.email,
+        phone: newUser.phone,
+        createdAt: newUser.created_at
+      });
+    }
 
     // Pending-approval accounts get no token and cannot sign in until an
     // admin approves them (unblocks) from the panel.
