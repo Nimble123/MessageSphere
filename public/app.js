@@ -15209,7 +15209,7 @@ window.openUser360Modal = async function(userId, evt) {
       document.getElementById('u360-delivery-rate').innerHTML = `<span style="color:#4f46e5;font-weight:700;">${netCampaigns} Campaigns</span> &bull; Network Audience`;
       
       document.getElementById('u360-contacts-count').textContent = `${clientCount} Clients`;
-      document.getElementById('u360-groups-count').textContent = `Brand: ${escapeHtml(rp.brand_name || user.companyName || 'exhume')} • ${rp.custom_domain || 'No Domain'}`;
+      document.getElementById('u360-groups-count').textContent = `Brand: ${escapeHtml(rp.brand_name || user.companyName || 'Your Brand')} • ${rp.custom_domain || 'No Domain'}`;
     } else {
       document.getElementById('u360-sent-count').textContent = (campaignStats.totalNumbers || 0).toLocaleString('en-IN');
       const delivRate = campaignStats.deliveryRate || 0;
