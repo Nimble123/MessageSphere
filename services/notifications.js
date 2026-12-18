@@ -249,7 +249,7 @@ ${resellerLine}📡 <b>Channel:</b> ${escapeHtml(friendlyChannel)} (${escapeHtml
 💳 <b>Credits Debited:</b> <b>${Number(creditCost).toLocaleString('en-IN')}</b>
 ${scheduleNotice}
 🕒 <b>Created At:</b> ${timeStr}${msgSnippet}━━━━━━━━━━━━━━━━━━━━━
-🌐 <a href="https://messagesphere.nmedialabs.in">Open MessageSphere Admin Console</a>`;
+${process.env.APP_DOMAIN ? `🌐 <a href="https://${process.env.APP_DOMAIN}">Open Admin Console</a>` : '🌐 Open the admin console to view this campaign.'}`;
 
           await sendTelegramMessage(settings.telegram_bot_token, settings.telegram_chat_id, tgHtml);
         }
