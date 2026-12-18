@@ -1070,9 +1070,9 @@ function handleLoginSuccess(user) {
   sidebarUserEmail.textContent = user.email;
   sidebarUserAvatar.textContent = user.email.charAt(0).toUpperCase();
 
-  const isSubAdmin = Boolean(user.is_team_member && user.parent_role === 'admin');
+  const isSubAdmin = Boolean(user.isTeamMember && user.parentRole === 'admin');
   if (isSubAdmin) {
-    sidebarUserRole.textContent = user.team_role ? user.team_role.toUpperCase().replace(/_/g, ' ') : 'SUB-ADMIN';
+    sidebarUserRole.textContent = user.teamRole ? user.teamRole.toUpperCase().replace(/_/g, ' ') : 'SUB-ADMIN';
     sidebarUserRole.className = 'role-badge';
     sidebarUserRole.style.cssText = 'background:#7c3aed;color:#fff;font-weight:700;padding:2px 8px;border-radius:12px;font-size:0.7rem;letter-spacing:0.5px;';
   } else {
@@ -1088,7 +1088,7 @@ function handleLoginSuccess(user) {
   updateSettingsView();
 
   const p = user.permissions || {};
-  const effectiveRole = (user.is_team_member && user.parent_role) ? user.parent_role : user.role;
+  const effectiveRole = (user.isTeamMember && user.parentRole) ? user.parentRole : user.role;
 
   // Role permissions: Show admin-only items if admin or reseller or permitted sub-admin
   const adminElements = document.querySelectorAll('.admin-only');
@@ -1103,7 +1103,7 @@ function handleLoginSuccess(user) {
   // Operations Audit
   const opsAuditNav = document.querySelector('.nav-item[data-view="view-operations"]');
   if (opsAuditNav) {
-    opsAuditNav.style.display = (user.role === 'admin' || (isSubAdmin && p.can_view_operations_audit !== false)) ? 'flex' : 'none';
+    opsAuditNav.style.display = (user.role === 'admin' || (isSubAdmin && Boolean(p.can_view_operations_audit || p.can_manage_team))) ? 'flex' : 'none';
   }
 
   document.querySelectorAll('.reseller-branding').forEach(el => {
@@ -1118,13 +1118,13 @@ function handleLoginSuccess(user) {
   // Credits / People merged entries: each tab keeps exactly the visibility
   // its old sidebar entry had (Credit Wallet / Top-up & Orders / Credit
   // Plans, User Management, Reseller Network, Team).
-  const canManageStaff = user.role === 'admin' || user.role === 'reseller' || (!user.is_team_member) || (user.is_team_member && p.can_manage_team);
+  const canManageStaff = user.role === 'admin' || user.role === 'reseller' || (!user.isTeamMember) || (user.isTeamMember && p.can_manage_team);
   const canSeeBillingTabs = !(user.isTeamMember && user.permissions && !user.permissions.can_view_billing);
   applyMergedNavVisibility({
     'view-wallet': canSeeBillingTabs,
     'view-billing': canSeeBillingTabs,
     'view-plans': canSeeBillingTabs,
-    'view-users': isSubAdmin ? (p.can_manage_users !== false) : (user.role === 'admin' || user.role === 'reseller'),
+    'view-users': (effectiveRole === 'admin' || effectiveRole === 'reseller') && !(user.isTeamMember && p.can_manage_users === false),
     'view-resellers': (user.role === 'admin' || (isSubAdmin && p.can_manage_resellers !== false)),
     'view-team': canManageStaff
   });
@@ -1262,7 +1262,7 @@ function updateSettingsView() {
   // Dedicated Managing Partner Card for client users
   const partnerCard = document.getElementById('settings-partner-card');
   if (partnerCard) {
-    const resolvedResellerId = currentUser.resellerId || currentUser.reseller_id;
+    const resolvedResellerId = currentUser.resellerId;
     const isClientAccount = currentUser.role === 'user' && (!currentUser.isTeamMember || currentUser.parentRole !== 'reseller');
     if (isClientAccount && resolvedResellerId) {
       apiFetch('/resellers/me').then(partner => {
@@ -4987,7 +4987,7 @@ function renderGetStartedChecklist(role, kpi) {
   const campaigns = Number(kpi.my_campaigns || kpi.client_campaigns || (allCampaigns ? allCampaigns.length : 0) || 0);
   const balance = Number(kpi.domestic_balance || kpi.reseller_domestic_stock || 0) + Number(kpi.intl_balance || kpi.reseller_intl_stock || 0);
   const steps = [];
-  if (role === 'reseller') steps.push({ label: 'Set up your brand', hint: 'Logo, name, colours', view: 'view-branding', done: Boolean(currentUser.brand_name || currentUser.companyName) });
+  if (role === 'reseller') steps.push({ label: 'Set up your brand', hint: 'Logo, name, colours', view: 'view-branding', done: Boolean(currentUser.companyName) });
   steps.push({ label: 'Add contacts', hint: 'Import from CSV/Excel', view: 'view-contacts', done: Number(kpi.total_recipients || 0) > 0 });
   steps.push({ label: 'Send your first campaign', hint: 'WhatsApp or SMS', view: 'view-new-campaign', done: campaigns > 0 });
   steps.push({ label: 'Top up credits', hint: 'Payment + UTR', view: 'view-billing', done: balance > 0 });
@@ -5002,7 +5002,7 @@ function renderGetStartedChecklist(role, kpi) {
 
 async function refreshDashboardMetrics() {
   if (!currentUser) return;
-  const role = (currentUser.is_team_member && currentUser.parent_role) ? currentUser.parent_role : (currentUser.role || 'user');
+  const role = (currentUser.isTeamMember && currentUser.parentRole) ? currentUser.parentRole : (currentUser.role || 'user');
 
   // 1. Role-Adaptive Quick Action Strips
   const stripAdmin = document.getElementById('dash-quick-actions-admin');
@@ -9979,7 +9979,7 @@ window.useGroupForSmsCampaign = function(groupId) {
 };
 
 window.exportGroupCsvDirect = async function(groupId, groupName) {
-  if (currentUser && currentUser.is_team_member && !currentUser.permissions?.can_export_contacts) {
+  if (currentUser && currentUser.isTeamMember && !currentUser.permissions?.can_export_contacts) {
     return showToast('error', 'Permission Denied', 'Organization security policy restricts exporting raw contact numbers.');
   }
   try {
@@ -13041,7 +13041,7 @@ function renderBillingOrdersTable() {
 async function loadBillingOrders() {
   if (!billingOrdersTbody) return;
   try {
-    const effectiveRole = (currentUser.is_team_member && currentUser.parent_role) ? currentUser.parent_role : currentUser.role;
+    const effectiveRole = (currentUser.isTeamMember && currentUser.parentRole) ? currentUser.parentRole : currentUser.role;
     const isAdmin = currentUser && effectiveRole === 'admin';
     const activeScope = (typeof adminBillingScope !== 'undefined' ? adminBillingScope : (window.adminBillingScope || 'direct'));
     const scopeParam = isAdmin ? `?scope=${activeScope}` : '';
