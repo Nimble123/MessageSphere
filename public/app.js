@@ -84,29 +84,112 @@ function showToast(type, title, message) {
   }, 4000);
 }
 
+// --- LAZY LIBRARY LOADER (UX Phase 2 Chunk 5) ---
+// SheetJS (xlsx) and Chart.js are heavy and only needed for Excel import
+// and the dashboard charts, so they are no longer loaded with the page.
+// They load on first use via dynamic script injection; the promise is
+// cached so repeat use is instant, and a failed load clears the cache so
+// the next attempt can retry. Lucide stays loaded upfront on purpose:
+// icons are used across the whole page and lazy-loading them would cause
+// visible icon flash and missing icons in early renders.
+const LAZY_LIBRARIES = {
+  xlsx: {
+    globalName: 'XLSX',
+    src: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    integrity: 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'
+  },
+  chart: {
+    globalName: 'Chart',
+    src: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+    integrity: 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4'
+  }
+};
+const lazyLibraryPromises = {};
+
+function loadLazyLibrary(name) {
+  const lib = LAZY_LIBRARIES[name];
+  if (!lib) return Promise.reject(new Error('Unknown library: ' + name));
+  if (window[lib.globalName]) return Promise.resolve(window[lib.globalName]);
+  if (lazyLibraryPromises[name]) return lazyLibraryPromises[name];
+  lazyLibraryPromises[name] = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = lib.src;
+    script.integrity = lib.integrity;
+    script.crossOrigin = 'anonymous';
+    script.onload = () => {
+      if (window[lib.globalName]) {
+        resolve(window[lib.globalName]);
+      } else {
+        delete lazyLibraryPromises[name];
+        reject(new Error(lib.globalName + ' loaded but did not initialise'));
+      }
+    };
+    script.onerror = () => {
+      delete lazyLibraryPromises[name];
+      script.remove();
+      reject(new Error('Failed to load ' + lib.globalName));
+    };
+    document.head.appendChild(script);
+  });
+  return lazyLibraryPromises[name];
+}
+
+function ensureXlsxLibrary() { return loadLazyLibrary('xlsx'); }
+function ensureChartLibrary() { return loadLazyLibrary('chart'); }
+
 window.closeModal = function(modalId) {
   const modal = document.getElementById(modalId);
   if (modal) modal.style.display = 'none';
 };
 
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+// --- MOBILE TABLE CARD LABELS (UX Phase 2 Chunk 5) ---
+// On small screens each table row renders as a card (see index.html CSS).
+// The label shown beside each value is copied from the table's own header
+// row into data-label, so no row template needs to repeat header text and
+// labels stay correct when a header changes (for example the dashboard
+// owner/channel column). A MutationObserver re-labels rows after renders.
+function applyMobileTableLabels() {
+  document.querySelectorAll('table').forEach((table) => {
+    const headers = Array.from(table.querySelectorAll('thead th'))
+      .map((th) => th.textContent.trim().replace(/\s+/g, ' '));
+    if (!headers.length) return;
+    table.querySelectorAll('tbody tr').forEach((row) => {
+      let col = 0;
+      Array.from(row.children).forEach((cell) => {
+        if (cell.tagName !== 'TD' && cell.tagName !== 'TH') return;
+        const span = parseInt(cell.getAttribute('colspan') || '1', 10) || 1;
+        if (span === 1 && headers[col] !== undefined
+            && cell.getAttribute('data-label') !== headers[col]) {
+          cell.setAttribute('data-label', headers[col]);
+        }
+        col += span;
+      });
+    });
+  });
 }
 
-function sanitizeUrl(url) {
-  if (!url || typeof url !== 'string') return '#';
-  const clean = url.trim();
-  if (/^(https?:\/\/|\/api\/resellers\/logo\/|\/api\/resellers\/favicon\/|\/api\/campaigns\/files\/|\/uploads\/|data:image\/)/i.test(clean)) {
-    return escapeHtml(clean);
-  }
-  return '#';
-}
+(function initMobileTableLabels() {
+  let labelTimer = null;
+  const schedule = () => {
+    if (labelTimer) return;
+    labelTimer = setTimeout(() => { labelTimer = null; applyMobileTableLabels(); }, 120);
+  };
+  applyMobileTableLabels();
+  if (typeof MutationObserver === 'undefined' || !document.body) return;
+  const observer = new MutationObserver((mutations) => {
+    const touchesTable = mutations.some((m) => {
+      const target = m.target;
+      if (target && target.closest && target.closest('table')) return true;
+      return Array.from(m.addedNodes || []).some((node) => node.nodeType === 1
+        && (node.tagName === 'TABLE' || node.tagName === 'TBODY' || node.tagName === 'TR'
+          || (node.querySelector && node.querySelector('table'))));
+    });
+    if (touchesTable) schedule();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+
+
 
 async function downloadApiFile(endpoint, filename) {
   if (!endpoint) throw new Error('Invalid download request');
@@ -261,47 +344,6 @@ const settingsUserAvatar = document.getElementById('settings-user-avatar');
 const settingsUserEmail = document.getElementById('settings-user-email');
 const settingsUserRole = document.getElementById('settings-user-role');
 
-// --- SMART PHONE NUMBER SANITIZER ---
-function sanitizePhoneNumber(raw, destination = 'domestic') {
-  if (raw === null || raw === undefined) return null;
-  let str = String(raw).trim();
-  if (!str) return null;
-
-  // Auto-expand Excel scientific notation (e.g. 9.1987654321E+11 or 9.87654321E+09)
-  if (/^[0-9.]+[eE][+-]?[0-9]+$/.test(str)) {
-    try {
-      const numVal = Number(str);
-      if (!isNaN(numVal) && isFinite(numVal)) {
-        str = BigInt(Math.round(numVal)).toString();
-      }
-    } catch(e) {}
-  }
-
-  // Remove spaces, dashes, brackets, plus, quotes
-  let cleaned = str.replace(/[\s\-\(\)\+\'\"\.]/g, '').trim();
-  
-  if (destination === 'domestic') {
-    // If starts with 0, strip leading 0
-    if (cleaned.startsWith('0')) {
-      cleaned = cleaned.substring(1);
-    }
-    // If standard 10 digit Indian number starting with 6,7,8,9
-    if (/^[6-9]\d{9}$/.test(cleaned)) {
-      return '91' + cleaned;
-    }
-    // If already has 91 prefix and 12 digits
-    if (/^91[6-9]\d{9}$/.test(cleaned)) {
-      return cleaned;
-    }
-    return null; // Invalid domestic number
-  } else {
-    // International: must be digits, between 7 and 15 digits
-    if (/^\d{7,15}$/.test(cleaned)) {
-      return cleaned;
-    }
-    return null;
-  }
-}
 
 let cachedBlacklistSet = new Set();
 async function ensureBlacklistLoaded() {
@@ -359,34 +401,57 @@ function processContactInput(rawText, destination = 'domestic') {
   };
 }
 
-function formatLiveMessagePreview(text) {
-  if (!text) return 'Your message will appear here in real-time as you compose it...';
-  let preview = text
-    .replace(/\{name\}/gi, 'Rahul Sharma')
-    .replace(/\{phone\}/gi, '+91 98765 43210')
-    .replace(/\{company\}/gi, 'Acme Enterprises')
-    .replace(/\{var1\}/gi, 'PREVIEW-1')
-    .replace(/\{var2\}/gi, 'PREVIEW-2')
-    .replace(/\{coupon\}/gi, 'FESTIVE50')
-    .replace(/\{code\}/gi, '849201')
-    .replace(/\{amount\}/gi, '₹1,499')
-    .replace(/\{date\}/gi, '05-Nov-2026');
-
-  // Securely escape HTML characters first
-  preview = escapeHtml(preview);
-
-  // WhatsApp markdown formatting
-  preview = preview.replace(/```([^`]+)```/g, '<code style="background:#f1f5f9;padding:2px 4px;border-radius:3px;font-family:monospace;font-size:0.85em;">$1</code>');
-  preview = preview.replace(/(^|[^\w*])\*([^*\n]+)\*([^\w*]|$)/g, '$1<strong style="font-weight:700;">$2</strong>$3');
-  preview = preview.replace(/(^|[^\w_])_([^_\n]+)_([^\w_]|$)/g, '$1<em style="font-style:italic;">$2</em>$3');
-  preview = preview.replace(/(^|[^\w~])~([^~\n]+)~([^\w~]|$)/g, '$1<del style="text-decoration:line-through;opacity:0.8;">$2</del>$3');
-
-  return preview.replace(/\n/g, '<br>');
-}
 
 // --- NAVIGATION & ROUTER WITH VIEW TRANSITIONS API ---
 const navItems = document.querySelectorAll('.nav-item');
 const views = document.querySelectorAll('.app-view');
+
+// UX Phase 2: Credits (Balance / Top-up & Orders / Credit Plans) and
+// People (Clients / Resellers / Team) are single sidebar entries with tabs.
+// The old view sections, ids and data loaders are reused as tab panels, so
+// every existing switchView('view-wallet')-style call lands on the merged
+// page with the correct tab selected. switchView('view-credits') /
+// switchView('view-people') open the last-used (or first visible) tab.
+const MERGED_VIEW_GROUPS = {
+  credits: ['view-wallet', 'view-billing', 'view-plans'],
+  people: ['view-users', 'view-resellers', 'view-team']
+};
+const mergedGroupOfView = {};
+Object.entries(MERGED_VIEW_GROUPS).forEach(([group, viewIds]) => {
+  viewIds.forEach(viewId => { mergedGroupOfView[viewId] = group; });
+});
+// Per-tab visibility, set from the old per-entry role rules in
+// handleLoginSuccess. Defaults match the old always-visible sidebar items.
+const mergedTabVisibility = {
+  'view-wallet': true, 'view-billing': true, 'view-plans': true,
+  'view-users': true, 'view-resellers': true, 'view-team': true
+};
+const mergedLastTab = { credits: 'view-wallet', people: 'view-users' };
+
+function resolveMergedView(viewId) {
+  const group = viewId === 'view-credits' ? 'credits'
+    : viewId === 'view-people' ? 'people' : null;
+  if (!group) return viewId;
+  const tabs = MERGED_VIEW_GROUPS[group];
+  if (mergedTabVisibility[mergedLastTab[group]]) return mergedLastTab[group];
+  return tabs.find(tab => mergedTabVisibility[tab]) || tabs[0];
+}
+
+// Show/hide merged tabs, sidebar entries and their categories. A merged
+// entry is visible exactly when at least one of its tabs is visible.
+function applyMergedNavVisibility(visibility) {
+  Object.assign(mergedTabVisibility, visibility);
+  document.querySelectorAll('.merged-tab').forEach(btn => {
+    btn.style.display = mergedTabVisibility[btn.dataset.tabView] ? '' : 'none';
+  });
+  Object.entries(MERGED_VIEW_GROUPS).forEach(([group, viewIds]) => {
+    const anyVisible = viewIds.some(viewId => mergedTabVisibility[viewId]);
+    const navItem = document.getElementById(`nav-item-${group}`);
+    const navCategory = document.getElementById(`nav-category-${group}`);
+    if (navItem) navItem.style.display = anyVisible ? 'flex' : 'none';
+    if (navCategory) navCategory.style.display = anyVisible ? 'block' : 'none';
+  });
+}
 
 // High-performance smooth Count-Up animation for KPIs & Fintech metrics
 window.animateCountUp = function(element, target, duration = 500, isCurrency = false) {
@@ -441,6 +506,9 @@ window.renderTableSkeleton = function(tbodyId, colCount = 8, rowCount = 4) {
 };
 
 window.switchView = function(viewId) {
+  viewId = resolveMergedView(viewId);
+  const mergedGroup = mergedGroupOfView[viewId];
+  if (mergedGroup) mergedLastTab[mergedGroup] = viewId;
   const executeSwitch = () => {
     views.forEach(v => v.classList.remove('active'));
     navItems.forEach(n => n.classList.remove('active'));
@@ -448,8 +516,15 @@ window.switchView = function(viewId) {
     const targetView = document.getElementById(viewId);
     if (targetView) targetView.classList.add('active');
 
-    const activeNav = document.querySelector(`.nav-item[data-view="${viewId}"]`);
+    const navViewId = mergedGroup ? `view-${mergedGroup}` : viewId;
+    const activeNav = document.querySelector(`.nav-item[data-view="${navViewId}"]`);
     if (activeNav) activeNav.classList.add('active');
+
+    document.querySelectorAll('.merged-tab').forEach(btn => {
+      const isActive = btn.dataset.tabView === viewId;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
 
     const appMain = document.querySelector('.app-main');
     if (appMain) appMain.scrollTop = 0;
@@ -464,18 +539,19 @@ window.switchView = function(viewId) {
       'view-campaigns': { title: 'WhatsApp Campaigns & Reports', breadcrumb: 'MessageSphere / WhatsApp / Campaigns' },
       'view-contacts': { title: 'Contacts', breadcrumb: 'MessageSphere / Audience / Contacts' },
       'view-templates': { title: 'Message Templates', breadcrumb: 'MessageSphere / Content / Templates' },
-      'view-wallet': { title: 'Credit Wallets & Ledger Statement', breadcrumb: 'MessageSphere / Billing / Passbook' },
-      'view-billing': { title: 'Top-up Requests & Orders', breadcrumb: 'MessageSphere / Billing / Orders' },
-      'view-plans': { title: 'Credit Plans & Pricing Packages', breadcrumb: 'MessageSphere / Billing / Plans' },
-      'view-users': { title: 'User & Reseller Management', breadcrumb: 'MessageSphere / Administration / Users' },
+      'view-wallet': { title: 'Credits — Balance', breadcrumb: 'MessageSphere / Credits / Balance' },
+      'view-billing': { title: 'Credits — Top-up & Orders', breadcrumb: 'MessageSphere / Credits / Top-up & Orders' },
+      'view-plans': { title: 'Credits — Credit Plans', breadcrumb: 'MessageSphere / Credits / Credit Plans' },
+      'view-users': { title: 'People — Clients', breadcrumb: 'MessageSphere / People / Clients' },
       'view-operations': { title: 'Activity Log', breadcrumb: 'MessageSphere / Administration / Activity Log' },
-      'view-resellers': { title: 'Reseller Network', breadcrumb: 'MessageSphere / Administration / Resellers' },
+      'view-resellers': { title: 'People — Resellers', breadcrumb: 'MessageSphere / People / Resellers' },
       'view-branding': { title: 'White-label Brand', breadcrumb: 'MessageSphere / Reseller / Brand' },
       'view-settings': { title: 'Account Settings', breadcrumb: 'MessageSphere / Settings / Profile' },
       'view-sms-new': { title: 'Create Bulk SMS Campaign', breadcrumb: 'MessageSphere / GSM SMS / New Campaign' },
       'view-sms': { title: 'Bulk SMS Campaigns', breadcrumb: 'MessageSphere / GSM SMS / Campaigns' },
       'view-links': { title: 'Link Clicks', breadcrumb: 'MessageSphere / Audience / Link Clicks' },
-      'view-team': { title: 'Team Members & Staff RBAC', breadcrumb: 'MessageSphere / Organization / Team RBAC' }
+      'view-reports': { title: 'Reports', breadcrumb: 'MessageSphere / Overview / Reports' },
+      'view-team': { title: 'People — Team', breadcrumb: 'MessageSphere / People / Team' }
     };
 
     if (titles[viewId]) {
@@ -520,6 +596,7 @@ window.switchView = function(viewId) {
   }
   if (viewId === 'view-sms') loadSmsCampaigns();
   if (viewId === 'view-links') loadShortLinks();
+  if (viewId === 'view-reports') loadCampaignReport();
   if (viewId === 'view-team') loadTeamMembers();
 
   if (window.lucide) {
@@ -603,6 +680,16 @@ if (sidebarMobileBackdrop) {
     window.closeMobileSidebar();
   });
 }
+
+// Close the mobile drawer with Escape, and reset it if the screen grows
+// past the drawer breakpoint (for example on rotation) so the backdrop
+// and scroll lock never get stuck on.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') window.closeMobileSidebar();
+});
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 768) window.closeMobileSidebar();
+});
 
 navItems.forEach(item => {
   item.setAttribute('tabindex', '0');
@@ -1019,12 +1106,6 @@ function handleLoginSuccess(user) {
     opsAuditNav.style.display = (user.role === 'admin' || (isSubAdmin && p.can_view_operations_audit !== false)) ? 'flex' : 'none';
   }
 
-  // Reseller Network
-  const resellerNav = document.querySelector('.nav-item[data-view="view-resellers"]');
-  if (resellerNav) {
-    resellerNav.style.display = (user.role === 'admin' || (isSubAdmin && p.can_manage_resellers !== false)) ? 'flex' : 'none';
-  }
-
   document.querySelectorAll('.reseller-branding').forEach(el => {
     el.style.display = user.role === 'reseller' ? 'flex' : 'none';
   });
@@ -1034,12 +1115,28 @@ function handleLoginSuccess(user) {
   if (navNewCamp) navNewCamp.style.display = (user.role === 'admin') ? 'none' : 'flex';
   if (btnNavCreateCampaign) btnNavCreateCampaign.style.display = (user.role === 'admin') ? 'none' : 'inline-flex';
 
-  // Team Management & RBAC section in sidebar
-  const navTeam = document.getElementById('nav-item-team');
-  const navCatTeam = document.getElementById('nav-category-team');
+  // Credits / People merged entries: each tab keeps exactly the visibility
+  // its old sidebar entry had (Credit Wallet / Top-up & Orders / Credit
+  // Plans, User Management, Reseller Network, Team).
   const canManageStaff = user.role === 'admin' || user.role === 'reseller' || (!user.is_team_member) || (user.is_team_member && p.can_manage_team);
-  if (navTeam) navTeam.style.display = canManageStaff ? 'flex' : 'none';
-  if (navCatTeam) navCatTeam.style.display = canManageStaff ? 'block' : 'none';
+  const canSeeBillingTabs = !(user.isTeamMember && user.permissions && !user.permissions.can_view_billing);
+  applyMergedNavVisibility({
+    'view-wallet': canSeeBillingTabs,
+    'view-billing': canSeeBillingTabs,
+    'view-plans': canSeeBillingTabs,
+    'view-users': isSubAdmin ? (p.can_manage_users !== false) : (user.role === 'admin' || user.role === 'reseller'),
+    'view-resellers': (user.role === 'admin' || (isSubAdmin && p.can_manage_resellers !== false)),
+    'view-team': canManageStaff
+  });
+
+  // Reports follows campaign visibility exactly: visible for admin,
+  // reseller and client accounts, and for staff only when their role can
+  // view campaigns (same predicate that hides the campaign lists below).
+  const reportsNav = document.getElementById('nav-item-reports');
+  if (reportsNav) {
+    const canViewReports = !(user.isTeamMember && user.permissions && !user.permissions.can_view_campaigns);
+    reportsNav.style.display = canViewReports ? 'flex' : 'none';
+  }
 
   // Sub-User Team Member Granular Role Boundaries:
   if (user.isTeamMember && user.permissions) {
@@ -1064,14 +1161,6 @@ function handleLoginSuccess(user) {
     if (!p.can_manage_templates) {
       const tplNav = document.querySelector('.nav-item[data-view="view-templates"]');
       if (tplNav) tplNav.style.display = 'none';
-    }
-    if (!p.can_view_billing) {
-      const walletNav = document.querySelector('.nav-item[data-view="view-wallet"]');
-      const billNav = document.querySelector('.nav-item[data-view="view-billing"]');
-      const planNav = document.querySelector('.nav-item[data-view="view-plans"]');
-      if (walletNav) walletNav.style.display = 'none';
-      if (billNav) billNav.style.display = 'none';
-      if (planNav) planNav.style.display = 'none';
     }
   }
 
@@ -2442,43 +2531,6 @@ let selectedDestination = 'domestic';
 let selectedCampaignType = 'normal'; // 'normal' | 'dp' | 'cta' | 'dp_cta' | 'own_number'
 let selectedChannelType = 'shared_gateway';
 
-// Strict WhatsApp CTA Validation Helper (1,024 Char Message, 20 Char Button Text, HTTPS & No Direct wa.me)
-function validateCtaRules({ text, callText = '', urlText = '', urlLink = '', isCta = true }) {
-  if (!isCta) return null;
-
-  // 1. Message character limit - 1,024 characters
-  if (text && text.trim().length > 1024) {
-    return `WhatsApp CTA campaigns allow a maximum of 1,024 characters for message text. Currently: ${text.trim().length} characters.`;
-  }
-
-  // 2. CTA button text - 20 Characters
-  if (callText && callText.length > 20) {
-    return `CTA Call button text cannot exceed 20 characters (currently ${callText.length} characters).`;
-  }
-  if (urlText && urlText.length > 20) {
-    return `CTA Web Link button text cannot exceed 20 characters (currently ${urlText.length} characters).`;
-  }
-
-  // 3. Website URL validation: Must start with https:// and No Direct WhatsApp links
-  if (urlLink) {
-    if (!/^https:\/\//i.test(urlLink)) {
-      return 'CTA Website URL must strictly start with https:// (e.g. https://yourwebsite.com). Links without https:// or with http:// are not supported.';
-    }
-    const lower = urlLink.toLowerCase();
-    if (
-      lower.includes('wa.me') ||
-      lower.includes('api.whatsapp.com') ||
-      lower.includes('chat.whatsapp.com') ||
-      lower.includes('web.whatsapp.com') ||
-      lower.includes('whatsapp.com/send') ||
-      lower.includes('whatsapp.com/dl')
-    ) {
-      return 'Direct WhatsApp links (wa.me, api.whatsapp.com, chat.whatsapp.com) are not supported in CTA buttons. Please provide a standard website or landing page URL.';
-    }
-  }
-
-  return null;
-}
 
 function updateComposerCharLimit() {
   if (!composerText) return;
@@ -2530,7 +2582,7 @@ function setCampaignType(type) {
     const slot4 = document.getElementById('slot-image-4');
     if (slot4) slot4.style.display = 'none';
     if (composerAttachmentTitle) composerAttachmentTitle.textContent = 'Photos / Video / PDF (optional)';
-    if (composerAttachmentSubtitle) composerAttachmentSubtitle.textContent = 'Zyada se zyada 3 photos, 1 video aur 1 PDF attach kar sakte hain. Bina attachment ke bhi message jayega.';
+    if (composerAttachmentSubtitle) composerAttachmentSubtitle.textContent = 'Attach up to 3 photos, 1 video and 1 PDF. You can also send without any attachment.';
     if (composerCtaGroup) composerCtaGroup.style.display = 'none';
     if (composerCtaToggle) { composerCtaToggle.checked = false; composerCtaBox.style.display = 'none'; }
     resetDpMedia();
@@ -2651,33 +2703,33 @@ function handleNumbersFileUpload(file) {
   const isExcel = /\.(xlsx|xls)$/i.test(file.name);
 
   if (isExcel) {
-    if (typeof XLSX === 'undefined') {
-      showToast('warning', 'Loading Parser', 'Excel parser library is initializing. Please wait a moment or use .CSV/.TXT.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const cellValues = [];
-        workbook.SheetNames.forEach(sheetName => {
-          const sheet = workbook.Sheets[sheetName];
-          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
-          rows.forEach(row => {
-            if (Array.isArray(row)) {
-              row.forEach(val => {
-                if (val !== null && val !== undefined) cellValues.push(String(val));
-              });
-            }
+    ensureXlsxLibrary().then(() => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const cellValues = [];
+          workbook.SheetNames.forEach(sheetName => {
+            const sheet = workbook.Sheets[sheetName];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
+            rows.forEach(row => {
+              if (Array.isArray(row)) {
+                row.forEach(val => {
+                  if (val !== null && val !== undefined) cellValues.push(String(val));
+                });
+              }
+            });
           });
-        });
-        applyExtractedNumbers(cellValues.join('\n'), file.name);
-      } catch (err) {
-        showToast('error', 'Excel Error', 'Failed to read Excel workbook: ' + err.message);
-      }
-    };
-    reader.readAsArrayBuffer(file);
+          applyExtractedNumbers(cellValues.join('\n'), file.name);
+        } catch (err) {
+          showToast('error', 'Excel Error', 'Failed to read Excel workbook: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }).catch(() => {
+      showToast('error', 'Excel Reader Unavailable', 'The Excel reader could not be loaded. Check your connection and try again, or use a CSV or TXT file.');
+    });
   } else {
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -3326,13 +3378,13 @@ function updateCostCalculator() {
   const waCostLine = document.getElementById('wa-cost-line');
   if (waCostLine) {
     if (count === 0) {
-      waCostLine.textContent = 'Numbers dalte hi yahan kharcha dikhega — kitne credits katega aur balance kitna bachega.';
+      waCostLine.textContent = 'Add recipient numbers to see the cost here — how many credits will be used and what balance will remain.';
       waCostLine.style.background = '#f0fdf4'; waCostLine.style.color = '#0f172a';
     } else if (afterBal < 0) {
-      waCostLine.textContent = `${count.toLocaleString('en-IN')} recipients × 1 credit = ${count.toLocaleString('en-IN')} credits lagega. Balance sirf ${currentBal.toLocaleString('en-IN')} hai — pehle top-up karo.`;
+      waCostLine.textContent = `${count.toLocaleString('en-IN')} recipients × 1 credit = ${count.toLocaleString('en-IN')} credits needed. Your balance is only ${currentBal.toLocaleString('en-IN')} credits — please top up first.`;
       waCostLine.style.background = '#fef2f2'; waCostLine.style.color = '#991b1b';
     } else {
-      waCostLine.textContent = `${count.toLocaleString('en-IN')} recipients × 1 credit = ${count.toLocaleString('en-IN')} credits katega. Bhejne ke baad balance: ${afterBal.toLocaleString('en-IN')} credits.`;
+      waCostLine.textContent = `${count.toLocaleString('en-IN')} recipients × 1 credit = ${count.toLocaleString('en-IN')} credits will be used. Balance after sending: ${afterBal.toLocaleString('en-IN')} credits.`;
       waCostLine.style.background = '#f0fdf4'; waCostLine.style.color = '#14532d';
     }
   }
@@ -3636,6 +3688,7 @@ btnSubmitCampaignSaas.addEventListener('click', async () => {
     if (clonedNotice) clonedNotice.style.display = 'none';
 
     setCampaignType('normal');
+    goToWaComposerStep(1, { scroll: false, focus: false });
 
     // Refresh user balance & campaigns
     const updatedUser = await apiFetch('/auth/me');
@@ -3656,6 +3709,313 @@ btnSubmitCampaignSaas.addEventListener('click', async () => {
     lucide.createIcons();
   }
 });
+
+// --- UX PHASE 2 CHUNK 3: WHATSAPP CAMPAIGN COMPOSER WIZARD ---
+// Layout/flow only: the existing fields are grouped into three step panels
+// (1 Message, 2 Recipients, 3 Review & Send) shown one at a time. Field ids,
+// media handling, the cost calculator and the submit handler above are
+// unchanged. Per-step validation mirrors exactly what submit rejects for
+// that step's fields, reusing validateCtaRules() and processContactInput().
+let waComposerStep = 1;
+
+function setWaWizardError(step, message) {
+  const el = document.getElementById(`wa-wizard-error-${step}`);
+  if (!el) return;
+  el.textContent = message || '';
+  el.style.display = message ? 'block' : 'none';
+}
+
+// Returns { message, focusEl } for the first problem submit would reject
+// among this step's fields, or null when the step is fine to leave.
+function validateWaComposerStep(step) {
+  if (step === 1) {
+    const text = composerText ? composerText.value.trim() : '';
+    if (!text) {
+      return { message: 'Please enter your campaign message text before continuing.', focusEl: composerText };
+    }
+    const isCtaCampaign = (selectedCampaignType === 'cta' || selectedCampaignType === 'dp_cta' || (composerCtaToggle && composerCtaToggle.checked));
+    if (isCtaCampaign) {
+      const ctaErr = validateCtaRules({
+        text,
+        callText: ctaCallText ? ctaCallText.value.trim() : '',
+        urlText: ctaUrlText ? ctaUrlText.value.trim() : '',
+        urlLink: ctaUrlLink ? ctaUrlLink.value.trim() : '',
+        isCta: true
+      });
+      if (ctaErr) {
+        let focusEl = composerText;
+        if (ctaCallText && ctaCallText.value.trim().length > 20) focusEl = ctaCallText;
+        else if (ctaUrlText && ctaUrlText.value.trim().length > 20) focusEl = ctaUrlText;
+        else if (ctaUrlLink && ctaUrlLink.value.trim()) focusEl = ctaUrlLink;
+        return { message: ctaErr, focusEl };
+      }
+    }
+    return null;
+  }
+  if (step === 2) {
+    const { validNumbers } = processContactInput(composerNumbers ? composerNumbers.value || '' : '', selectedDestination);
+    if (validNumbers.length === 0) {
+      return { message: 'Please add at least one valid recipient phone number before continuing.', focusEl: composerNumbers };
+    }
+    const isScheduled = document.querySelector('input[name="dispatch-timing"]:checked')?.value === 'later';
+    if (isScheduled) {
+      if (!composerScheduleTime || !composerScheduleTime.value) {
+        return { message: 'Please pick a scheduled date and time for later dispatch.', focusEl: composerScheduleTime };
+      }
+      if (new Date(composerScheduleTime.value) <= new Date()) {
+        return { message: 'Scheduled time must be in the future.', focusEl: composerScheduleTime };
+      }
+    }
+    return null;
+  }
+  return null;
+}
+
+function renderWaReviewSummary() {
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+
+  // Sending account row only matters in admin/reseller proxy mode.
+  const accountRow = document.getElementById('wa-review-account-row');
+  if (accountRow) {
+    if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'reseller')) {
+      accountRow.style.display = 'flex';
+      setText('wa-review-account', window.composerTargetUser
+        ? window.composerTargetUser.email
+        : 'Not selected yet — choose an account at the top of this page.');
+    } else {
+      accountRow.style.display = 'none';
+    }
+  }
+
+  const title = composerTitle ? composerTitle.value.trim() : '';
+  setText('wa-review-title', title || 'A name will be generated automatically when you send.');
+
+  const costTypeEl = document.getElementById('cost-campaign-type');
+  const costTypeText = costTypeEl ? costTypeEl.textContent : '';
+  setText('wa-review-type', costTypeText.split(' • ')[0] || selectedCampaignType);
+  setText('wa-review-destination', selectedDestination === 'international' ? 'International' : 'Domestic (India)');
+
+  const { validNumbers, duplicateCount, invalidCount, dndCount } =
+    processContactInput(composerNumbers ? composerNumbers.value || '' : '', selectedDestination);
+  let recipientsText = `${validNumbers.length.toLocaleString('en-IN')} valid recipient${validNumbers.length === 1 ? '' : 's'}`;
+  const skipped = [];
+  if (invalidCount > 0) skipped.push(`${invalidCount.toLocaleString('en-IN')} invalid skipped`);
+  if (duplicateCount > 0) skipped.push(`${duplicateCount.toLocaleString('en-IN')} duplicates removed`);
+  if (dndCount > 0) skipped.push(`${dndCount.toLocaleString('en-IN')} DND blocked`);
+  if (skipped.length) recipientsText += ` (${skipped.join(', ')})`;
+  setText('wa-review-recipients', recipientsText);
+
+  const isScheduled = document.querySelector('input[name="dispatch-timing"]:checked')?.value === 'later';
+  if (isScheduled && composerScheduleTime && composerScheduleTime.value) {
+    const when = new Date(composerScheduleTime.value);
+    setText('wa-review-schedule', `Scheduled for ${when.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`);
+  } else if (isScheduled) {
+    setText('wa-review-schedule', 'Scheduled — date and time not picked yet');
+  } else {
+    setText('wa-review-schedule', 'Send immediately');
+  }
+
+  setText('wa-review-message', (composerText ? composerText.value.trim() : '') || '(No message text yet)');
+
+  // List exactly the attachments the submit handler will include.
+  const attachments = [];
+  if (uploadedDP && uploadedDP.file) attachments.push(`Profile picture: ${uploadedDP.file.name}`);
+  if (selectedCampaignType === 'dp' || selectedCampaignType === 'normal') {
+    const maxImgs = selectedCampaignType === 'normal' ? 3 : 4;
+    for (let i = 0; i < maxImgs; i++) {
+      if (uploadedImages[i] && uploadedImages[i].file) {
+        attachments.push(`Photo ${i + 1}: ${uploadedImages[i].file.name}`);
+      }
+    }
+    if (uploadedVideo && uploadedVideo.file) attachments.push(`Video: ${uploadedVideo.file.name}`);
+    if (uploadedPDF && uploadedPDF.file) attachments.push(`PDF: ${uploadedPDF.file.name}`);
+  }
+  if (uploadedCtaMedia && uploadedCtaMedia.file) {
+    attachments.push(`Button message attachment: ${uploadedCtaMedia.file.name}`);
+  }
+  if (window.composerTemplateAttachmentUrl) {
+    attachments.push(`Template attachment: ${window.composerTemplateAttachmentName || 'attached file'}`);
+  }
+  const attachmentsEl = document.getElementById('wa-review-attachments');
+  if (attachmentsEl) {
+    attachmentsEl.textContent = '';
+    if (attachments.length === 0) {
+      attachmentsEl.textContent = 'None';
+    } else {
+      const list = document.createElement('ul');
+      list.className = 'review-attachments';
+      attachments.forEach(name => {
+        const item = document.createElement('li');
+        item.textContent = name;
+        list.appendChild(item);
+      });
+      attachmentsEl.appendChild(list);
+    }
+  }
+
+  if (composerCtaToggle && composerCtaToggle.checked) {
+    const buttons = [];
+    const callText = ctaCallText ? ctaCallText.value.trim() : '';
+    const callNumber = ctaCallNumber ? ctaCallNumber.value.trim() : '';
+    const urlText = ctaUrlText ? ctaUrlText.value.trim() : '';
+    const urlLink = ctaUrlLink ? ctaUrlLink.value.trim() : '';
+    if (callText || callNumber) buttons.push(`Call button: ${callText || '(no text)'}${callNumber ? ` (${callNumber})` : ''}`);
+    if (urlText || urlLink) buttons.push(`Link button: ${urlText || '(no text)'}${urlLink ? ` (${urlLink})` : ''}`);
+    setText('wa-review-buttons', buttons.length ? buttons.join('  •  ') : 'Buttons are on, but no button text entered yet');
+  } else {
+    setText('wa-review-buttons', 'None');
+  }
+}
+
+function goToWaComposerStep(step, options = {}) {
+  const target = Math.min(3, Math.max(1, step));
+  waComposerStep = target;
+  for (let i = 1; i <= 3; i++) {
+    const panel = document.getElementById(`wa-wizard-step-${i}`);
+    if (panel) panel.hidden = i !== target;
+  }
+  document.querySelectorAll('[data-wa-wizard-goto]').forEach(btn => {
+    const btnStep = parseInt(btn.dataset.waWizardGoto, 10);
+    btn.classList.toggle('is-current', btnStep === target);
+    btn.classList.toggle('is-done', btnStep < target);
+    if (btnStep === target) btn.setAttribute('aria-current', 'step');
+    else btn.removeAttribute('aria-current');
+  });
+  if (target === 3) {
+    // Refresh the existing cost box/line and submit-button state, then
+    // summarise the current field values.
+    updateCostCalculator();
+    renderWaReviewSummary();
+  }
+  if (options.scroll !== false) {
+    const wrapper = document.getElementById('composer-layout-wrapper');
+    if (wrapper) wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  if (options.focus !== false) {
+    const heading = document.querySelector(`#wa-wizard-step-${target} .wizard-step-heading`);
+    if (heading) heading.focus({ preventScroll: true });
+  }
+}
+window.goToWaComposerStep = goToWaComposerStep;
+
+function advanceWaComposerStep(fromStep) {
+  const problem = validateWaComposerStep(fromStep);
+  if (problem) {
+    setWaWizardError(fromStep, problem.message);
+    if (problem.focusEl) problem.focusEl.focus();
+    return false;
+  }
+  setWaWizardError(fromStep, '');
+  goToWaComposerStep(fromStep + 1);
+  return true;
+}
+
+(function initWaComposerWizard() {
+  const next1 = document.getElementById('btn-wa-wizard-next-1');
+  const next2 = document.getElementById('btn-wa-wizard-next-2');
+  const back2 = document.getElementById('btn-wa-wizard-back-2');
+  const back3 = document.getElementById('btn-wa-wizard-back-3');
+  if (next1) next1.addEventListener('click', () => advanceWaComposerStep(1));
+  if (next2) next2.addEventListener('click', () => advanceWaComposerStep(2));
+  if (back2) back2.addEventListener('click', () => goToWaComposerStep(1));
+  if (back3) back3.addEventListener('click', () => goToWaComposerStep(2));
+
+  // Progress indicator: going back is always allowed; going forward runs
+  // the same per-step validation as the Next buttons.
+  document.querySelectorAll('[data-wa-wizard-goto]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = parseInt(btn.dataset.waWizardGoto, 10);
+      if (target === waComposerStep) return;
+      if (target < waComposerStep) {
+        goToWaComposerStep(target);
+        return;
+      }
+      while (waComposerStep < target) {
+        if (!advanceWaComposerStep(waComposerStep)) return;
+      }
+    });
+  });
+
+  // Edit buttons on the review step jump back without losing any data.
+  document.querySelectorAll('[data-wa-wizard-edit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      goToWaComposerStep(parseInt(btn.dataset.waWizardEdit, 10));
+    });
+  });
+
+  // Clear a step's error as soon as the user starts fixing its fields.
+  [1, 2].forEach(step => {
+    const panel = document.getElementById(`wa-wizard-step-${step}`);
+    if (panel) panel.addEventListener('input', () => setWaWizardError(step, ''));
+  });
+
+  // Keep the review account row current if the proxy target changes
+  // while the review step is open (cost already refreshes via onchange).
+  const targetSelect = document.getElementById('composer-target-user');
+  if (targetSelect) {
+    targetSelect.addEventListener('change', () => {
+      if (waComposerStep === 3) renderWaReviewSummary();
+    });
+  }
+
+  // Mobile: live preview collapses behind a toggle (sticky column on desktop).
+  const previewToggle = document.getElementById('wa-preview-toggle');
+  const previewColumn = document.getElementById('wa-preview-column');
+  if (previewToggle && previewColumn) {
+    previewToggle.addEventListener('click', () => {
+      const isOpen = previewColumn.classList.toggle('preview-open');
+      previewToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      const label = document.getElementById('wa-preview-toggle-label');
+      if (label) label.textContent = isOpen ? 'Hide live preview' : 'Show live preview';
+    });
+  }
+})();
+
+// --- UX PHASE 2 CHUNK 3: SMS REVIEW SUMMARY ---
+// The SMS composer keeps its single-page flow, grouped into labelled
+// Message / Recipients / Review & Send sections. This only mirrors the
+// current field values and the existing cost estimate into the review
+// section; SMS submit and cost logic are unchanged.
+function updateSmsReviewSummary() {
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  const titleEl = document.getElementById('sms-title');
+  const messageEl = document.getElementById('sms-message');
+  const scheduleEl = document.getElementById('sms-scheduled-at');
+  const estNumbers = document.getElementById('sms-est-numbers');
+  const estParts = document.getElementById('sms-est-parts');
+  const estTotal = document.getElementById('sms-est-total-credits');
+
+  setText('sms-review-title', (titleEl && titleEl.value.trim()) || 'Not entered yet');
+  setText('sms-review-message', (messageEl && messageEl.value.trim()) || 'No message text yet');
+  const recipients = estNumbers ? estNumbers.textContent : '0';
+  setText('sms-review-recipients', `${recipients} recipient${recipients === '1' ? '' : 's'}`);
+  if (scheduleEl && scheduleEl.value) {
+    const when = new Date(scheduleEl.value);
+    setText('sms-review-schedule', `Scheduled for ${when.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`);
+  } else {
+    setText('sms-review-schedule', 'Send immediately');
+  }
+  const parts = estParts ? estParts.textContent : '1';
+  const total = estTotal ? estTotal.textContent : '0';
+  setText('sms-review-cost', `${total} credits (${recipients} recipients × ${parts} part${parts === '1' ? '' : 's'})`);
+}
+window.updateSmsReviewSummary = updateSmsReviewSummary;
+
+(function initSmsReviewSummary() {
+  ['sms-title', 'sms-scheduled-at'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', updateSmsReviewSummary);
+      el.addEventListener('change', updateSmsReviewSummary);
+    }
+  });
+})();
 
 // --- CAMPAIGNS LIST & REPORTING ---
 async function loadCampaigns() {
@@ -4131,17 +4491,6 @@ function triggerDesktopNotification(alert) {
   } catch (e) {}
 }
 
-function formatCampaignAlertChannel(campaignType, channelType) {
-  const normType = String(campaignType || '').toLowerCase().trim();
-  const normChan = String(channelType || '').toLowerCase().trim();
-  if (normChan === 'sms' || normType === 'gsm_sms') return 'Bulk SMS';
-  if (normType === 'normal' || normType === 'normal_text') return 'WhatsApp Text';
-  if (normType === 'dp' || normType === 'dp_media') return 'WhatsApp DP';
-  if (normType === 'cta' || normType === 'cta_buttons') return 'WhatsApp CTA';
-  if (normType === 'dp_cta' || normType === 'dp_cta_combo') return 'WhatsApp DP+CTA';
-  if (normChan === 'own_sim' || normType === 'own_number' || normType === 'own_dedicated_sim') return 'WhatsApp Own SIM';
-  return campaignType ? String(campaignType).toUpperCase() : 'Campaign';
-}
 
 window.loadAdminCampaignAlerts = async function(force = false) {
   if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'reseller')) {
@@ -4638,16 +4987,16 @@ function renderGetStartedChecklist(role, kpi) {
   const campaigns = Number(kpi.my_campaigns || kpi.client_campaigns || (allCampaigns ? allCampaigns.length : 0) || 0);
   const balance = Number(kpi.domestic_balance || kpi.reseller_domestic_stock || 0) + Number(kpi.intl_balance || kpi.reseller_intl_stock || 0);
   const steps = [];
-  if (role === 'reseller') steps.push({ label: 'Apna brand set karo', hint: 'Logo, naam, rang', view: 'view-branding', done: Boolean(currentUser.brand_name || currentUser.companyName) });
-  steps.push({ label: 'Contacts add karo', hint: 'CSV/Excel se import', view: 'view-contacts', done: Number(kpi.total_recipients || 0) > 0 });
-  steps.push({ label: 'Pehla campaign bhejo', hint: 'WhatsApp ya SMS', view: 'view-new-campaign', done: campaigns > 0 });
-  steps.push({ label: 'Credits top-up karo', hint: 'Payment + UTR', view: 'view-billing', done: balance > 0 });
+  if (role === 'reseller') steps.push({ label: 'Set up your brand', hint: 'Logo, name, colours', view: 'view-branding', done: Boolean(currentUser.brand_name || currentUser.companyName) });
+  steps.push({ label: 'Add contacts', hint: 'Import from CSV/Excel', view: 'view-contacts', done: Number(kpi.total_recipients || 0) > 0 });
+  steps.push({ label: 'Send your first campaign', hint: 'WhatsApp or SMS', view: 'view-new-campaign', done: campaigns > 0 });
+  steps.push({ label: 'Top up credits', hint: 'Payment + UTR', view: 'view-billing', done: balance > 0 });
   if (steps.every(s => s.done)) { card.style.display = 'none'; return; }
   card.style.display = 'block';
   stepsEl.innerHTML = steps.map((s, i) => `
     <button type="button" onclick="switchView('${s.view}')" style="text-align:left;background:${s.done ? '#f0fdf4' : '#f8fafc'};border:1.5px solid ${s.done ? '#86efac' : '#e2e8f0'};border-radius:10px;padding:12px;cursor:pointer;">
       <div style="font-weight:700;font-size:0.88rem;color:#0f172a;">${s.done ? '✓' : (i + 1) + '.'} ${s.label}</div>
-      <div style="font-size:0.76rem;color:#64748b;margin-top:2px;">${s.done ? 'Ho gaya' : s.hint}</div>
+      <div style="font-size:0.76rem;color:#64748b;margin-top:2px;">${s.done ? 'Done' : s.hint}</div>
     </button>`).join('');
 }
 
@@ -4798,8 +5147,19 @@ async function refreshDashboardMetrics() {
 let volumeTrendChart = null;
 let deliveryRatioChart = null;
 
+let chartLoadErrorShown = false;
 function renderDashboardCharts(campaigns, kpi) {
-  if (typeof Chart === 'undefined') return;
+  if (typeof Chart === 'undefined') {
+    ensureChartLibrary()
+      .then(() => renderDashboardCharts(campaigns, kpi))
+      .catch(() => {
+        if (!chartLoadErrorShown) {
+          chartLoadErrorShown = true;
+          showToast('error', 'Charts Unavailable', 'The dashboard charts could not be loaded. Check your connection and refresh the page to try again.');
+        }
+      });
+    return;
+  }
 
   const canvasTrend = document.getElementById('chart-volume-trend');
   const canvasRatio = document.getElementById('chart-delivery-ratio');
@@ -4958,17 +5318,6 @@ function renderDashboardCharts(campaigns, kpi) {
   }
 }
 
-function getStatusBadge(status) {
-  const map = {
-    'Submitted': { class: 'badge-submitted', icon: 'clock', label: 'Submitted' },
-    'Approved': { class: 'badge-approved', icon: 'check-circle-2', label: 'Approved' },
-    'Completed': { class: 'badge-completed', icon: 'send', label: 'Completed' },
-    'Report Updated': { class: 'badge-updated', icon: 'check-check', label: 'Delivered' },
-    'Rejected': { class: 'badge-rejected', icon: 'x-circle', label: 'Rejected (Refunded)' }
-  };
-  const item = map[status] || { class: 'badge-submitted', icon: 'help-circle', label: status };
-  return `<span class="status-badge ${item.class}"><i data-lucide="${item.icon}" style="width:13px;height:13px;"></i> ${item.label}</span>`;
-}
 
 function renderRecentDashboardCampaigns(campaigns) {
   const tbody = document.getElementById('dash-recent-tbody');
@@ -6176,6 +6525,7 @@ window.duplicateCampaign = async function(c) {
 
   if (modalCampaignDetail) modalCampaignDetail.style.display = 'none';
   switchView('view-new-campaign');
+  goToWaComposerStep(1, { scroll: false, focus: false });
 
   // Handle Proxy Beneficiary Account Selection (Super Admin & Reseller)
   if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'reseller')) {
@@ -9135,38 +9485,43 @@ function extractNumbersFromFile(file, onDone) {
   const reader = new FileReader();
 
   if (ext === 'xlsx' || ext === 'xls') {
-    reader.onload = function(e) {
-      try {
-        if (!window.XLSX) return onDone(new Error('Excel parser library not ready'));
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-        const contacts = [];
-        for (const row of json) {
-          if (!Array.isArray(row)) continue;
-          let phone = '';
-          let name = '';
-          for (const cell of row) {
-            const clean = String(cell || '').replace(/\D/g, '');
-            if (!phone && clean.length >= 10 && clean.length <= 15) {
-              phone = clean;
-            } else if (!name && typeof cell === 'string' && isNaN(cell) && cell.trim().length > 1 && !/^\+?\d+$/.test(cell.trim())) {
-              name = cell.trim().slice(0, 100);
+    ensureXlsxLibrary().catch(() => {
+      onDone(new Error('The Excel reader could not be loaded. Check your connection and try again, or use a CSV or TXT file.'));
+    }).then((xlsxLib) => {
+      if (!xlsxLib) return;
+      reader.onload = function(e) {
+        try {
+          if (!window.XLSX) return onDone(new Error('The Excel reader could not be loaded. Check your connection and try again, or use a CSV or TXT file.'));
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+          const contacts = [];
+          for (const row of json) {
+            if (!Array.isArray(row)) continue;
+            let phone = '';
+            let name = '';
+            for (const cell of row) {
+              const clean = String(cell || '').replace(/\D/g, '');
+              if (!phone && clean.length >= 10 && clean.length <= 15) {
+                phone = clean;
+              } else if (!name && typeof cell === 'string' && isNaN(cell) && cell.trim().length > 1 && !/^\+?\d+$/.test(cell.trim())) {
+                name = cell.trim().slice(0, 100);
+              }
+            }
+            if (phone) {
+              contacts.push(name ? { phone, name } : phone);
             }
           }
-          if (phone) {
-            contacts.push(name ? { phone, name } : phone);
-          }
+          onDone(null, contacts);
+        } catch (err) {
+          onDone(err);
         }
-        onDone(null, contacts);
-      } catch (err) {
-        onDone(err);
-      }
-    };
-    reader.onerror = () => onDone(new Error('Failed to read file'));
-    reader.readAsArrayBuffer(file);
+      };
+      reader.onerror = () => onDone(new Error('Failed to read file'));
+      reader.readAsArrayBuffer(file);
+    });
   } else {
     reader.onload = function(e) {
       try {
@@ -9598,6 +9953,7 @@ function renderContactGroupsTable() {
 
 window.useGroupForCampaign = function(groupId) {
   switchView('view-new-campaign');
+  goToWaComposerStep(1, { scroll: false, focus: false });
   setTimeout(() => {
     const groupSelect = document.getElementById('composer-contact-group-select');
     if (groupSelect) {
@@ -11558,6 +11914,7 @@ window.useTemplateForCampaign = function(templateId) {
   }
 
   switchView('view-new-campaign');
+  goToWaComposerStep(1, { scroll: false, focus: false });
   setTimeout(() => {
     const isCta = (t.template_type === 'cta');
 
@@ -12931,7 +13288,7 @@ async function loadOperationsAudit() {
       const details = typeof event.details === 'string' ? JSON.parse(event.details || '{}') : (event.details || {});
       const reason = details.reason || details.externalReference || details.external_reference || '-';
       return `<tr><td>${new Date(event.created_at).toLocaleString('en-IN')}</td><td>${escapeHtml(event.actor_email || 'System')}</td><td>${escapeHtml(humaniseAuditAction(event.action))}</td><td>${escapeHtml(`${event.entity_type}${event.entity_id ? ` #${event.entity_id}` : ''}`)}</td><td>${escapeHtml(reason)}</td></tr>`;
-    }).join('') : '<tr><td colspan="5" style="text-align:center;padding:24px;">Abhi tak koi activity nahi hui.</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center;padding:24px;">No activity yet.</td></tr>';
   } catch (err) {
     if (tbody) tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:#dc2626;">${escapeHtml(err.message)}</td></tr>`;
   }
@@ -13965,6 +14322,25 @@ const brandFields = {
   custom_domain: document.getElementById('brand-custom-domain')
 };
 
+// Advanced settings collapsible: closed by default. One toggle opens both the
+// brand advanced panel and the client-invite panel (separate forms, one section).
+// Fields inside stay in the DOM, so saving works whether it is open or closed.
+function setBrandAdvancedOpen(open) {
+  ['brand-advanced-panel', 'invite-advanced-panel'].forEach(id => {
+    const panel = document.getElementById(id);
+    if (panel) panel.style.display = open ? '' : 'none';
+  });
+  const toggle = document.getElementById('btn-toggle-brand-advanced');
+  if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+const btnToggleBrandAdvanced = document.getElementById('btn-toggle-brand-advanced');
+if (btnToggleBrandAdvanced) {
+  btnToggleBrandAdvanced.addEventListener('click', () => {
+    setBrandAdvancedOpen(btnToggleBrandAdvanced.getAttribute('aria-expanded') !== 'true');
+  });
+}
+
 // Reseller logo file upload handlers
 const btnChooseBrandLogo = document.getElementById('btn-choose-brand-logo');
 const brandLogoFileInput = document.getElementById('brand-logo-file');
@@ -14155,7 +14531,7 @@ if (btnVerifyMyDomain) {
       showToast('error', 'Verification Failed', err.message);
     } finally {
       btnVerifyMyDomain.disabled = false;
-      if (btnVerifyTxt) btnVerifyTxt.textContent = 'Verify DNS Resolution Now';
+      if (btnVerifyTxt) btnVerifyTxt.textContent = 'Verify DNS now';
       if (window.lucide) setTimeout(() => lucide.createIcons(), 30);
     }
   });
@@ -14172,7 +14548,7 @@ if (btnCopyCname) {
       if (window.lucide) lucide.createIcons();
       showToast('success', 'Target Copied', 'CNAME target copied to clipboard.');
       setTimeout(() => {
-        btnCopyCname.innerHTML = '<i data-lucide="copy" style="width:12px;height:12px;"></i> Copy CNAME Target';
+        btnCopyCname.innerHTML = '<i data-lucide="copy" style="width:12px;height:12px;"></i> Copy CNAME target';
         if (window.lucide) lucide.createIcons();
       }, 2500);
     } catch (_) {
@@ -14193,7 +14569,7 @@ async function loadMyBrandProfile() {
   }
   Object.entries(brandFields).forEach(([key, field]) => { if (field) field.value = profile?.[key] || ''; });
   
-  if (brandColorPicker && profile?.accent_color) {
+  if (brandColorPicker && /^#[0-9A-Fa-f]{6}$/.test(profile?.accent_color || '')) {
     brandColorPicker.value = profile.accent_color;
   }
   
@@ -14212,7 +14588,7 @@ async function loadMyBrandProfile() {
     if (dStatus === 'Verified') {
       status.innerHTML = `<span style="color:#059669;font-weight:700;"><i data-lucide="check-circle" style="width:14px;height:14px;display:inline-block;vertical-align:-2px;"></i> Active &amp; Verified:</span> Your custom domain <code>${escapeHtml(profile?.custom_domain || '')}</code> is active with automatic SSL.`;
     } else if (profile?.custom_domain) {
-      status.innerHTML = `<span style="color:#d97706;font-weight:700;"><i data-lucide="clock" style="width:14px;height:14px;display:inline-block;vertical-align:-2px;"></i> Pending DNS Verification:</span> Add a CNAME pointing to the target above, then click <strong>Verify DNS Resolution Now</strong>.`;
+      status.innerHTML = `<span style="color:#d97706;font-weight:700;"><i data-lucide="clock" style="width:14px;height:14px;display:inline-block;vertical-align:-2px;"></i> Pending DNS Verification:</span> Add a CNAME pointing to the target above, then click <strong>Verify DNS now</strong>.`;
     } else {
       status.textContent = 'Enter your custom subdomain above and save to configure DNS CNAME routing.';
     }
@@ -14268,7 +14644,7 @@ if (btnCopyInvite) {
       if (window.lucide) window.lucide.createIcons();
       showToast('success', 'Link Copied', 'Invite signup link copied to clipboard.');
       setTimeout(() => {
-        btnCopyInvite.innerHTML = '<i data-lucide="copy" style="width:14px;height:14px;"></i> Copy Link';
+        btnCopyInvite.innerHTML = '<i data-lucide="copy" style="width:14px;height:14px;"></i> Copy link';
         if (window.lucide) window.lucide.createIcons();
       }, 2500);
     } catch (_) {
@@ -14279,40 +14655,44 @@ if (btnCopyInvite) {
   });
 }
 
-const btnSaveInvite = document.getElementById('btn-save-invite-settings');
-if (btnSaveInvite) {
-  btnSaveInvite.addEventListener('click', async () => {
-    const customSlug = document.getElementById('invite-custom-slug')?.value.trim();
-    const allowSelfReg = document.getElementById('invite-allow-self-reg')?.checked;
+async function saveResellerInviteSettings() {
+  const customSlug = document.getElementById('invite-custom-slug')?.value.trim();
+  const allowSelfReg = document.getElementById('invite-allow-self-reg')?.checked;
 
-    const default_rates = {
-      normal_domestic: parseFloat(document.getElementById('rate-normal-domestic')?.value) || 0.1500,
-      dp_domestic: parseFloat(document.getElementById('rate-dp-domestic')?.value) || 0.2800,
-      cta_domestic: parseFloat(document.getElementById('rate-cta-domestic')?.value) || 0.2400,
-      dp_cta_domestic: parseFloat(document.getElementById('rate-dp-cta-domestic')?.value) || 0.3500,
-      gsm_sms_domestic: parseFloat(document.getElementById('rate-gsm-sms-domestic')?.value) || 0.1200,
-      own_number_domestic: parseFloat(document.getElementById('rate-own-number-domestic')?.value) || 0.0800,
-      normal_international: parseFloat(document.getElementById('rate-normal-intl')?.value) || 2.0000,
-      gsm_sms_international: parseFloat(document.getElementById('rate-gsm-sms-intl')?.value) || 1.5000
-    };
+  const default_rates = {
+    normal_domestic: parseFloat(document.getElementById('rate-normal-domestic')?.value) || 0.1500,
+    dp_domestic: parseFloat(document.getElementById('rate-dp-domestic')?.value) || 0.2800,
+    cta_domestic: parseFloat(document.getElementById('rate-cta-domestic')?.value) || 0.2400,
+    dp_cta_domestic: parseFloat(document.getElementById('rate-dp-cta-domestic')?.value) || 0.3500,
+    gsm_sms_domestic: parseFloat(document.getElementById('rate-gsm-sms-domestic')?.value) || 0.1200,
+    own_number_domestic: parseFloat(document.getElementById('rate-own-number-domestic')?.value) || 0.0800,
+    normal_international: parseFloat(document.getElementById('rate-normal-intl')?.value) || 2.0000,
+    gsm_sms_international: parseFloat(document.getElementById('rate-gsm-sms-intl')?.value) || 1.5000
+  };
 
-    try {
-      await apiFetch('/resellers/invite-settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          invite_code: customSlug,
-          allow_self_registration: allowSelfReg,
-          default_rates
-        })
-      });
+  try {
+    await apiFetch('/resellers/invite-settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        invite_code: customSlug,
+        allow_self_registration: allowSelfReg,
+        default_rates
+      })
+    });
 
-      showToast('success', 'Invite Settings Saved', 'Your client invite link and default credit margins were updated successfully!');
-      await loadResellerInviteSettings();
-    } catch (err) {
-      showToast('error', 'Update Failed', err.message);
-    }
-  });
+    showToast('success', 'Invite Settings Saved', 'Your client invite link and default credit margins were updated successfully!');
+    await loadResellerInviteSettings();
+  } catch (err) {
+    // The invite code lives under Advanced settings; open it so the problem is visible.
+    setBrandAdvancedOpen(true);
+    showToast('error', 'Update Failed', err.message);
+  }
 }
+
+['btn-save-invite-settings', 'btn-save-invite-settings-advanced'].forEach(id => {
+  const btn = document.getElementById(id);
+  if (btn) btn.addEventListener('click', saveResellerInviteSettings);
+});
 
 async function saveResellerBrandProfile() {
   const brandName = brandFields.brand_name?.value?.trim();
@@ -14335,11 +14715,14 @@ async function saveResellerBrandProfile() {
     showToast('success', 'Brand Saved Successfully', 'Your white-label portal branding, theme, and domain settings are saved.');
     await loadMyBrandProfile();
   } catch (err) {
+    // The problem may be in a field under Advanced settings (domain, URLs, legal
+    // details); open that section so it is visible instead of failing silently.
+    setBrandAdvancedOpen(true);
     showToast('error', 'Brand Save Failed', err.message);
   } finally {
     if (btnSave) {
       btnSave.disabled = false;
-      btnSave.innerHTML = '<i data-lucide="save" style="width:16px;height:16px;"></i> Save Brand & Domain Settings';
+      btnSave.innerHTML = '<i data-lucide="save" style="width:16px;height:16px;"></i> Save brand settings';
       if (window.lucide) lucide.createIcons();
     }
   }
@@ -14355,6 +14738,15 @@ if (brandForm) {
 const btnSaveBrandIdentity = document.getElementById('btn-save-brand-identity');
 if (btnSaveBrandIdentity) {
   btnSaveBrandIdentity.addEventListener('click', (event) => {
+    event.preventDefault();
+    saveResellerBrandProfile();
+  });
+}
+
+// Same save, from inside Advanced settings, so there is no need to scroll back up.
+const btnSaveBrandIdentityAdvanced = document.getElementById('btn-save-brand-identity-advanced');
+if (btnSaveBrandIdentityAdvanced) {
+  btnSaveBrandIdentityAdvanced.addEventListener('click', (event) => {
     event.preventDefault();
     saveResellerBrandProfile();
   });
@@ -16188,8 +16580,8 @@ window.updateSmsCreditsPreview = function() {
   const smsCostLine = document.getElementById('sms-cost-line');
   if (smsCostLine) {
     smsCostLine.textContent = numCount === 0
-      ? 'Numbers dalte hi yahan kharcha dikhega.'
-      : `${numCount.toLocaleString('en-IN')} recipients × ${parts} credit = ${totalCost.toLocaleString('en-IN')} credits katega. Bhejne ke baad balance: ${(userBal - totalCost).toLocaleString('en-IN')} credits.`;
+      ? 'Add recipient numbers to see the cost here.'
+      : `${numCount.toLocaleString('en-IN')} recipients × ${parts} credit${parts > 1 ? 's' : ''} = ${totalCost.toLocaleString('en-IN')} credits will be used. Balance after sending: ${(userBal - totalCost).toLocaleString('en-IN')} credits.`;
     smsCostLine.style.background = (numCount > 0 && userBal < totalCost) ? '#fef2f2' : '#eef2ff';
     smsCostLine.style.color = (numCount > 0 && userBal < totalCost) ? '#991b1b' : '#0f172a';
   }
@@ -16202,6 +16594,7 @@ window.updateSmsCreditsPreview = function() {
     }
     if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
   }
+  if (typeof updateSmsReviewSummary === 'function') updateSmsReviewSummary();
 };
 
 // --- Submit ---
@@ -18833,6 +19226,241 @@ window.savePortfolioManagerChanges = async function() {
     btn.disabled = false;
     btn.textContent = 'Save Portfolio';
   }
+};
+
+// ============================================================================
+// --- REPORTS: CAMPAIGN PERFORMANCE ---
+// ============================================================================
+let campaignReportRows = [];
+let campaignReportRangeInitialised = false;
+
+function formatReportNumber(value) {
+  return Number(value || 0).toLocaleString('en-IN');
+}
+
+function reportChannelLabel(campaign) {
+  if (String(campaign.channel_type || '').toLowerCase() === 'own_number') return 'WhatsApp Own Number';
+  return formatCampaignAlertChannel(campaign.campaign_type, campaign.channel_type);
+}
+
+// Delivery rate matches the rest of the portal: delivered as a share of
+// recipients, shown only once a delivery report exists (sent > 0).
+function reportDeliveryRate(delivered, recipients, sent) {
+  if (!sent || !recipients) return null;
+  return Math.min(100, (Number(delivered || 0) / Number(recipients)) * 100);
+}
+
+function formatReportRate(rate) {
+  if (rate === null || rate === undefined) return '—';
+  const rounded = Math.round(rate * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%`;
+}
+
+function toReportDateInputValue(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+window.setCampaignReportRange = function(days) {
+  const fromEl = document.getElementById('reports-from');
+  const toEl = document.getElementById('reports-to');
+  campaignReportRangeInitialised = true;
+  if (!days) {
+    if (fromEl) fromEl.value = '';
+    if (toEl) toEl.value = '';
+  } else {
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1));
+    if (fromEl) fromEl.value = toReportDateInputValue(start);
+    if (toEl) toEl.value = toReportDateInputValue(today);
+  }
+  loadCampaignReport();
+};
+
+window.loadCampaignReport = async function() {
+  const tbody = document.getElementById('reports-tbody');
+  const fromEl = document.getElementById('reports-from');
+  const toEl = document.getElementById('reports-to');
+  const channelEl = document.getElementById('reports-channel');
+  if (!tbody) return;
+
+  // First visit defaults to the last 30 days; later visits keep the
+  // range the user chose (including All time).
+  if (!campaignReportRangeInitialised) {
+    campaignReportRangeInitialised = true;
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+    if (fromEl && !fromEl.value) fromEl.value = toReportDateInputValue(start);
+    if (toEl && !toEl.value) toEl.value = toReportDateInputValue(today);
+  }
+
+  const from = fromEl ? fromEl.value : '';
+  const to = toEl ? toEl.value : '';
+  const channel = channelEl ? channelEl.value : 'all';
+  if (from && to && from > to) {
+    showToast('warning', 'Check the dates', 'The start date must be on or before the end date.');
+    return;
+  }
+
+  if (typeof window.renderTableSkeleton === 'function') {
+    window.renderTableSkeleton(tbody, 9, 4);
+  }
+  const counter = document.getElementById('reports-table-counter');
+  if (counter) counter.textContent = 'Loading campaigns...';
+
+  try {
+    const params = new URLSearchParams({ channel });
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const res = await apiFetch(`/reports/campaigns?${params.toString()}`);
+    campaignReportRows = Array.isArray(res?.campaigns) ? res.campaigns : [];
+    renderCampaignReport(res?.summary || {}, Boolean(res?.truncated));
+  } catch (err) {
+    console.error('Failed to load campaign report:', err);
+    campaignReportRows = [];
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:36px 20px;color:#dc2626;font-size:0.86rem;">Could not load the report: ${escapeHtml(err.message)}<br><button type="button" class="btn-action btn-action-secondary" onclick="loadCampaignReport()" style="margin-top:12px;padding:7px 16px;font-weight:600;font-size:0.8rem;">Try again</button></td></tr>`;
+    if (counter) counter.textContent = 'Showing 0 campaigns';
+    showToast('error', 'Report failed to load', err.message);
+  }
+};
+
+function renderCampaignReport(summary, truncated) {
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  setText('reports-summary-sent', formatReportNumber(summary.sent));
+  setText('reports-summary-delivered', formatReportNumber(summary.delivered));
+  setText('reports-summary-failed', formatReportNumber(summary.failed));
+  setText('reports-summary-clicks', formatReportNumber(summary.clicks));
+  const campaignCount = Number(summary.campaigns || 0);
+  setText('reports-summary-campaigns', `Across ${formatReportNumber(campaignCount)} campaign${campaignCount === 1 ? '' : 's'}`);
+  const overallRate = reportDeliveryRate(summary.delivered, summary.recipients, summary.sent);
+  setText('reports-summary-delivery-rate', `Delivery rate ${formatReportRate(overallRate)}`);
+
+  const counter = document.getElementById('reports-table-counter');
+  if (counter) {
+    counter.textContent = `Showing ${formatReportNumber(campaignReportRows.length)} of ${formatReportNumber(campaignCount)} campaign${campaignCount === 1 ? '' : 's'}`;
+  }
+  const note = document.getElementById('reports-table-note');
+  if (note) {
+    note.textContent = truncated
+      ? `Showing the most recent ${formatReportNumber(campaignReportRows.length)} campaigns in this period. Summary totals above cover all ${formatReportNumber(campaignCount)} campaigns; narrow the date range to export older campaigns.`
+      : 'Sent counts delivered plus failed messages. Clicks are shown only for campaigns with a tracked short link.';
+  }
+
+  const tbody = document.getElementById('reports-tbody');
+  if (!tbody) return;
+
+  if (campaignReportRows.length === 0) {
+    const effectiveRole = currentUser ? (currentUser.parentRole || currentUser.role) : '';
+    const canSend = effectiveRole !== 'admin'
+      && !(currentUser && currentUser.isTeamMember && currentUser.permissions && !currentUser.permissions.can_send_campaigns);
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="9">
+          <div class="empty-state-box">
+            <div class="empty-state-icon"><i data-lucide="bar-chart-3" style="width:22px;height:22px;"></i></div>
+            <div class="empty-state-title">No campaigns in this period yet</div>
+            <div class="empty-state-desc">${canSend
+              ? 'Send your first campaign and its delivery results will appear here. You can also try a wider date range above.'
+              : 'Campaigns sent in this period will appear here with their delivery results. You can also try a wider date range above.'}</div>
+            ${canSend
+              ? `<button type="button" class="btn-action btn-action-primary" onclick="switchView('view-new-campaign')" style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;font-weight:700;font-size:0.84rem;"><i data-lucide="send" style="width:14px;height:14px;"></i> Send your first campaign</button>`
+              : `<button type="button" class="btn-action btn-action-primary" onclick="switchView('view-campaigns')" style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;font-weight:700;font-size:0.84rem;">View WhatsApp Campaigns</button>`}
+          </div>
+        </td>
+      </tr>
+    `;
+    if (window.lucide) {
+      try { lucide.createIcons({ root: tbody }); } catch (e) { lucide.createIcons(); }
+    }
+    return;
+  }
+
+  const effectiveRole = currentUser ? (currentUser.parentRole || currentUser.role) : '';
+  const showOwner = effectiveRole === 'admin' || effectiveRole === 'reseller';
+  const numCell = (value, extraStyle = '') =>
+    `<td style="padding:12px 16px;text-align:right;font-family:monospace;font-size:0.86rem;white-space:nowrap;${extraStyle}">${value}</td>`;
+
+  tbody.innerHTML = campaignReportRows.map((c) => {
+    const recipients = Number(c.recipients || 0);
+    const sent = Number(c.sent || 0);
+    const delivered = Number(c.delivered || 0);
+    const failed = Number(c.failed || 0);
+    const rate = reportDeliveryRate(delivered, recipients, sent);
+    const hasTrackedLink = Number(c.tracked_links || 0) > 0;
+    const created = c.created_at ? new Date(c.created_at) : null;
+    const dateText = created && !Number.isNaN(created.getTime())
+      ? created.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      : '—';
+    const timeText = created && !Number.isNaN(created.getTime())
+      ? created.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+      : '';
+    const ownerText = showOwner ? (c.owner_company || c.owner_email || '') : '';
+    return `
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:12px 16px;min-width:180px;">
+          <div style="font-weight:700;font-size:0.86rem;color:#0f172a;">${escapeHtml(c.title || 'Untitled Campaign')}</div>
+          ${ownerText ? `<div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">${escapeHtml(ownerText)}</div>` : ''}
+        </td>
+        <td style="padding:12px 16px;font-size:0.82rem;color:#334155;white-space:nowrap;">${escapeHtml(reportChannelLabel(c))}</td>
+        <td style="padding:12px 16px;white-space:nowrap;">
+          <div style="font-size:0.82rem;color:#334155;">${escapeHtml(dateText)}</div>
+          <div style="font-size:0.72rem;color:#94a3b8;">${escapeHtml(timeText)}${c.status ? ` · ${escapeHtml(c.status)}` : ''}</div>
+        </td>
+        ${numCell(formatReportNumber(recipients), 'color:#334155;')}
+        ${numCell(formatReportNumber(sent), 'font-weight:700;color:#0f172a;')}
+        ${numCell(formatReportNumber(delivered), 'color:#059669;font-weight:600;')}
+        ${numCell(formatReportNumber(failed), failed > 0 ? 'color:#dc2626;font-weight:600;' : 'color:#94a3b8;')}
+        ${numCell(hasTrackedLink ? formatReportNumber(c.clicks) : '—', hasTrackedLink ? 'color:#0891b2;font-weight:600;' : 'color:#cbd5e1;')}
+        ${numCell(formatReportRate(rate), 'font-weight:700;color:#0f172a;')}
+      </tr>
+    `;
+  }).join('');
+}
+
+window.exportCampaignReportCsv = function() {
+  if (!campaignReportRows || campaignReportRows.length === 0) {
+    showToast('warning', 'Nothing to export', 'There are no campaigns in this period to export.');
+    return;
+  }
+  const csvCell = (value) => {
+    let text = String(value === null || value === undefined ? '' : value);
+    // Guard against spreadsheet formula injection from campaign titles.
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const lines = [['Campaign', 'Channel', 'Date', 'Recipients', 'Sent', 'Delivered', 'Failed', 'Clicks', 'Delivery Rate (%)'].map(csvCell).join(',')];
+  campaignReportRows.forEach((c) => {
+    const recipients = Number(c.recipients || 0);
+    const sent = Number(c.sent || 0);
+    const delivered = Number(c.delivered || 0);
+    const rate = reportDeliveryRate(delivered, recipients, sent);
+    const created = c.created_at ? new Date(c.created_at) : null;
+    lines.push([
+      c.title || 'Untitled Campaign',
+      reportChannelLabel(c),
+      created && !Number.isNaN(created.getTime()) ? toReportDateInputValue(created) : '',
+      recipients,
+      sent,
+      delivered,
+      Number(c.failed || 0),
+      Number(c.tracked_links || 0) > 0 ? Number(c.clicks || 0) : '',
+      rate === null ? '' : Math.round(rate * 10) / 10
+    ].map(csvCell).join(','));
+  });
+
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `campaign-report_${toReportDateInputValue(new Date())}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('success', 'Export complete', `Exported ${formatReportNumber(campaignReportRows.length)} campaign(s) to CSV.`);
 };
 
 // ============================================================================
