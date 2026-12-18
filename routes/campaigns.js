@@ -348,7 +348,7 @@ router.post('/', authenticate, uploadFields, async (req, res) => {
   const maxGalleryImages = requestedCampaignType === 'normal' ? 3 : 4;
   if (requestedCampaignType === 'normal' && files['image_4'] && files['image_4'][0]) {
     removeUploadedFiles(files);
-    return res.status(400).json({ error: 'Normal WhatsApp campaign me zyada se zyada 3 images attach ho sakti hain.' });
+    return res.status(400).json({ error: 'A Normal WhatsApp campaign can have at most 3 images attached.' });
   }
 
   // 1. DP: Strictly JPEG or PNG, Max 3 MB (Allowed for DP, DP+CTA, and Own Number — not Normal/CTA)
