@@ -4,20 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageSphere | Enterprise Bulk Messaging & Campaign SaaS</title>
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem('ms-theme');
-        var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.setAttribute('data-theme', theme);
-      } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
-    })();
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
+      color-scheme: light;
       --primary: #4f46e5;
       --primary-hover: #4338ca;
       --primary-active: #3730a3;
@@ -2632,8 +2624,7 @@
     /* ============================================================
        UI POLISH LAYER (visual only)
        Cards, typography, tables, badges, empty states, micro-
-       interactions. Uses design tokens so dark mode can re-theme
-       by overriding variables.
+       interactions. Uses design tokens for a consistent light theme.
        ============================================================ */
     ::selection { background: var(--primary-border); color: var(--slate-900); }
     body { letter-spacing: -0.01em; }
@@ -2749,106 +2740,6 @@
     }
 
     /* ============================================================
-       DARK MODE (toggle; light is default)
-       Variable-driven: surfaces/text/borders flip, brand accent
-       (--primary) keeps flowing from white-label branding.
-       ============================================================ */
-    .theme-toggle-btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
-      background: var(--surface); color: var(--slate-600);
-      border: 1px solid var(--border-color);
-      transition: background-color var(--transition-fast), color var(--transition-fast);
-    }
-    .theme-toggle-btn:hover { background: var(--slate-100); color: var(--slate-900); }
-    html[data-theme="dark"] {
-      --surface: #111827;
-      --surface-muted: #0b1220;
-      --card-bg: #111827;
-      --border-color: #1f2a3d;
-      --slate-50: #0f172a;
-      --slate-100: #16213a;
-      --slate-150: #1a2745;
-      --slate-200: #22304f;
-      --slate-300: #334155;
-      --slate-400: #7d8da6;
-      --slate-500: #94a3b8;
-      --slate-600: #b6c2d4;
-      --slate-700: #d3dcea;
-      --slate-800: #e6edf7;
-      --slate-900: #f4f7fc;
-      --text-primary: #f4f7fc;
-      --text-secondary: #c3cfe0;
-      --text-muted: #9fb0c7;
-      --primary-light: rgba(129, 140, 248, 0.14);
-      --success-light: rgba(16, 185, 129, 0.14);
-      --success-border: rgba(16, 185, 129, 0.4);
-      --success-dark: #6ee7b7;
-      --warning-light: rgba(245, 158, 11, 0.14);
-      --warning-border: rgba(245, 158, 11, 0.4);
-      --warning-dark: #fcd34d;
-      --danger-light: rgba(239, 68, 68, 0.14);
-      --danger-border: rgba(239, 68, 68, 0.4);
-      --danger-dark: #fca5a5;
-      --info-light: rgba(14, 165, 233, 0.14);
-      --info-border: rgba(14, 165, 233, 0.4);
-      --info-dark: #7dd3fc;
-      --shadow-card: 0 0 0 1px rgba(255,255,255,0.04), 0 2px 8px rgba(0,0,0,0.35);
-      --shadow-card-hover: 0 0 0 1px rgba(129,140,248,0.35), 0 10px 28px -6px rgba(0,0,0,0.5);
-      color-scheme: dark;
-    }
-    html[data-theme="dark"] body { background-color: var(--surface-muted); color: var(--slate-800); }
-    html[data-theme="dark"] .app-main { background: var(--surface-muted); }
-    html[data-theme="dark"] .app-sidebar,
-    html[data-theme="dark"] .main-topbar,
-    html[data-theme="dark"] .card,
-    html[data-theme="dark"] .metric-card,
-    html[data-theme="dark"] .modal-card,
-    html[data-theme="dark"] .toast,
-    html[data-theme="dark"] .action-dropdown-menu,
-    html[data-theme="dark"] .slide-drawer {
-      background: var(--surface) !important;
-      border-color: var(--border-color) !important;
-      color: var(--slate-800);
-    }
-    html[data-theme="dark"] .card-header,
-    html[data-theme="dark"] .modal-header-saas,
-    html[data-theme="dark"] .modal-header,
-    html[data-theme="dark"] .modal-footer-saas,
-    html[data-theme="dark"] .modal-footer { background: var(--surface) !important; border-color: var(--border-color) !important; }
-    html[data-theme="dark"] .sidebar-user { background: var(--surface-muted); border-top-color: var(--border-color); }
-    html[data-theme="dark"] .sidebar-header { border-bottom-color: var(--border-color); }
-    html[data-theme="dark"] .nav-item { color: var(--slate-600); }
-    html[data-theme="dark"] .nav-item:hover { background: var(--slate-100); color: var(--slate-900); }
-    html[data-theme="dark"] .nav-item.active { background: var(--primary-light); color: #c7d2fe; }
-    html[data-theme="dark"] .nav-item.active .nav-icon { color: #a5b4fc; }
-    html[data-theme="dark"] th { background: var(--surface-muted); color: var(--slate-500); }
-    html[data-theme="dark"] td { color: var(--slate-700); border-bottom-color: var(--border-color); }
-    html[data-theme="dark"] tbody tr:hover td { background-color: var(--slate-50); color: var(--slate-900); }
-    html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea,
-    html[data-theme="dark"] .form-input, html[data-theme="dark"] .search-input {
-      background: var(--surface-muted) !important;
-      color: var(--slate-800) !important;
-      border-color: var(--border-color) !important;
-    }
-    html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color: var(--slate-400); }
-    html[data-theme="dark"] .btn-action-secondary, html[data-theme="dark"] .credit-pill,
-    html[data-theme="dark"] .btn-sidebar-toggle, html[data-theme="dark"] .theme-toggle-btn {
-      background: var(--surface-muted); color: var(--slate-700); border-color: var(--border-color);
-    }
-    html[data-theme="dark"] .tab-pills { background: var(--slate-100); }
-    html[data-theme="dark"] .tab-pill.active { background: var(--surface); color: var(--slate-900); }
-    html[data-theme="dark"] .empty-state-icon { background: var(--primary-light); border-color: var(--primary-border); }
-    html[data-theme="dark"] .auth-form-wrapper { background: var(--surface-muted); }
-    html[data-theme="dark"] .badge-neutral { background: var(--slate-100); color: var(--slate-600); border-color: var(--slate-200); }
-    html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: var(--slate-300); }
-    html[data-theme="dark"] ::selection { background: rgba(129,140,248,0.4); color: #ffffff; }
-    @media (max-width: 640px) {
-      html[data-theme="dark"] table tbody tr { background: var(--surface); border-color: var(--border-color); }
-      html[data-theme="dark"] table tbody td { border-bottom-color: var(--border-color); }
-    }
-
-    /* ============================================================
        LOGIN REDESIGN + MOBILE BOTTOM NAV (visual only)
        ============================================================ */
     .auth-banner {
@@ -2901,17 +2792,6 @@
     .auth-phone-stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
     .auth-phone-stats span { font-size: 0.74rem; color: var(--text-muted); text-align: center; flex: 1; }
     .auth-phone-stats strong { display: block; font-size: 0.98rem; color: var(--slate-900); font-variant-numeric: tabular-nums; }
-    html[data-theme="dark"] .auth-banner {
-      background:
-        radial-gradient(circle at 85% 10%, rgba(129,140,248,0.16) 0%, transparent 55%),
-        linear-gradient(160deg, #0f172a 0%, #0b1220 100%);
-      border-right-color: var(--border-color);
-    }
-    html[data-theme="dark"] .auth-phone { background: var(--surface); box-shadow: 0 24px 48px -16px rgba(0,0,0,0.6), 0 0 0 6px #1e293b; }
-    html[data-theme="dark"] .auth-phone-chat { background: #0b141a; }
-    html[data-theme="dark"] .auth-bubble { background: #005c4b; color: #e7ffdb; }
-    html[data-theme="dark"] .auth-bubble-meta { color: #8696a0; }
-    html[data-theme="dark"] .auth-bubble-btn { background: #1f2c34; color: #00a884; }
     @media (max-width: 1180px) { .auth-phone-wrap { display: none; } }
 
     /* Mobile bottom navigation */
@@ -2929,7 +2809,6 @@
         color: var(--slate-500); font-size: 0.68rem; font-weight: 600; min-height: 52px;
       }
       .mbn-item.active { color: var(--primary); background: var(--primary-light); }
-      html[data-theme="dark"] .mbn-item.active { color: #c7d2fe; }
     }
 
     /* Skeleton loading + premium empty states */
@@ -2946,6 +2825,127 @@
       width: auto; padding: 11px 22px; border-radius: 12px; font-size: 0.92rem;
     }
     td .empty-state-box { padding: 44px 20px; }
+
+    /* ============================================================
+       CONTRAST + SCALE FIX (visual only)
+       Light theme only: tokenise pills/tabs/cards for proper
+       contrast and tighten the overall visual scale a notch.
+       ============================================================ */
+    :root {
+      --primary-text: #4338ca;
+      --success-text: #047857;
+      --warning-text: #b45309;
+      --danger-text: #b91c1c;
+      --info-text: #0369a1;
+      --space-section: 22px;
+      --space-card: 20px;
+    }
+
+    /* --- Scale: one notch tighter at desktop --- */
+    body { font-size: 15px; }
+    .view-container { padding: 24px 26px 40px; }
+    .main-topbar { padding: 10px 26px; min-height: 58px; }
+    .topbar-title-area h2 { font-size: 1.15rem; }
+    .card { margin-bottom: var(--space-section); border-radius: 14px; }
+    .card-header { padding: 16px 20px; }
+    .card-body { padding: 20px; }
+    .card-title { font-size: 0.98rem; }
+    .sidebar-header { padding: 18px 18px 14px; }
+    .sidebar-header .brand-title { font-size: 1.05rem; }
+    .sidebar-nav { padding: 10px 10px 16px; }
+    .nav-category { padding: 14px 10px 5px; }
+    .nav-item { padding: 8px 10px; font-size: 0.87rem; gap: 10px; border-radius: 9px; }
+    .btn-primary { padding: 11px 18px; font-size: 0.92rem; }
+    .auth-banner { padding: 44px 52px; }
+    .auth-hero h1 { font-size: 2.25rem; }
+    .auth-header h2 { font-size: 1.5rem; }
+    .auth-form-wrapper { padding: 36px; }
+    .empty-state-box { padding: 44px 22px; }
+    .empty-state-icon { width: 56px; height: 56px; margin-bottom: 14px; }
+
+    /* --- Metric cards: value on one line, suffix smaller, equal height --- */
+    .metrics-grid { gap: 16px; align-items: stretch; }
+    .metric-card { padding: 18px; gap: 14px; height: 100%; align-items: flex-start; }
+    .metric-icon-box { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; }
+    .metric-icon-box svg, .metric-icon-box i { width: 20px; height: 20px; }
+    .metric-data { min-width: 0; flex: 1; }
+    .metric-data h4, .metric-label { font-size: 0.68rem; margin-bottom: 4px; padding-right: 44px; }
+    .metric-data .metric-value, .metric-value {
+      font-size: 1.75rem; line-height: 1.15; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .metric-value .metric-suffix {
+      font-size: 0.95rem; font-weight: 700; color: var(--text-muted);
+      letter-spacing: 0; margin-left: 5px;
+    }
+    .metric-sub { font-size: 0.78rem; margin-top: 4px; }
+    .metric-card-hint { opacity: 1; color: var(--text-muted); font-size: 0.7rem; top: 12px; right: 14px; }
+    .metric-card:hover .metric-card-hint { color: var(--primary-text); }
+    @media (max-width: 768px) {
+      .metric-card { padding: 16px; }
+      .metric-data .metric-value, .metric-value { font-size: 1.5rem; }
+      .view-container { padding: 16px 12px 88px; }
+      .auth-hero h1 { font-size: 1.9rem; }
+    }
+
+    /* --- Icon chips: soft tinted surfaces --- */
+    .metric-icon-indigo { background: var(--primary-light); color: var(--primary-text); border: 1px solid var(--primary-border); }
+    .metric-icon-emerald { background: var(--success-light); color: var(--success-text); border: 1px solid var(--success-border); }
+    .metric-icon-amber { background: var(--warning-light); color: var(--warning-text); border: 1px solid var(--warning-border); }
+    .metric-icon-sky { background: var(--info-light); color: var(--info-text); border: 1px solid var(--info-border); }
+
+    /* --- Auth tabs + generic tab pills  --- */
+    .auth-tabs { background: var(--slate-100); }
+    .auth-tab { color: var(--text-secondary); padding: 9px 12px; }
+    .auth-tab.active { background: var(--surface); color: var(--text-primary); box-shadow: 0 1px 3px rgba(15,23,42,0.14); }
+    .auth-tab:hover:not(.active) { color: var(--text-primary); }
+    .tab-pills { background: var(--slate-100); }
+    .tab-pill { color: var(--text-secondary); }
+    .tab-pill.active { background: var(--surface); color: var(--text-primary); }
+
+    /* --- Topbar pills  --- */
+    .credit-pill {
+      background: var(--surface-muted); border: 1px solid var(--border-color);
+      color: var(--text-secondary); padding: 5px 11px; font-size: 0.8rem;
+    }
+    .credit-pill strong { color: var(--text-primary); }
+    .credit-pill:hover { background: var(--slate-100); border-color: var(--slate-300); }
+    .credit-pill-primary { background: var(--primary-light); border-color: var(--primary-border); color: var(--primary-text); }
+    .credit-pill-primary:hover { background: var(--primary-light); }
+    .credit-pill-intl { background: var(--info-light); border-color: var(--info-border); color: var(--info-text); }
+    .credit-pill-intl:hover { background: var(--info-light); }
+
+    .demo-callout { background: var(--surface-muted); border-color: var(--border-color); }
+    .demo-info { color: var(--text-secondary); }
+    .demo-info code { background: var(--slate-100); color: var(--text-primary); }
+    .auth-form-wrapper { background: var(--surface); }
+    .auth-header h2 { color: var(--text-primary); }
+    .auth-header p { color: var(--text-muted); }
+    .form-group label { color: var(--text-secondary); }
+
+    /* Wizard steps + inline oversized numbers */
+    .wizard-step-indicator { background: var(--surface); color: var(--text-muted); border-color: var(--border-color); min-height: 40px; }
+    .wizard-step-indicator .wizard-step-number { background: var(--slate-100); color: var(--text-secondary); }
+    .wizard-step-indicator.is-current { background: var(--primary-light); color: var(--text-primary); }
+    .wizard-step-indicator.is-done { color: var(--text-secondary); }
+    .wizard-step-indicator.is-done .wizard-step-number { background: var(--success-light); color: var(--success-text); }
+    .wizard-error { background: var(--danger-light); border-color: var(--danger-border); color: var(--danger-text); }
+    [style*="font-size:1.75rem"], [style*="font-size: 1.75rem"] { font-size: 1.45rem !important; }
+    [style*="font-size: 2.2rem"], [style*="font-size:2.2rem"] { font-size: 1.8rem !important; }
+    [style*="font-size:2rem"], [style*="font-size: 2rem"] { font-size: 1.65rem !important; }
+    /* --- View headers: never clipped under the sticky topbar --- */
+    .view-header { margin-bottom: 18px !important; padding-top: 2px; }
+    .view-title { font-size: 1.25rem !important; line-height: 1.3 !important; color: var(--text-primary) !important; }
+    .view-desc { color: var(--text-muted) !important; }
+    /* --- Tables: light header strip, readable labels --- */
+    th {
+      background: var(--surface-muted) !important; color: var(--text-secondary) !important;
+      padding: 10px 16px; font-size: 0.7rem;
+    }
+    thead { background: var(--surface-muted); }
+    td { padding: 13px 16px; font-size: 0.87rem; color: var(--slate-700); }
+    /* Filter/toolbars sit on the card surface, not a brighter white */
+    .filter-bar { background: var(--surface) !important; border-color: var(--border-color) !important; }
   </style>
   <script>
     // Robust password visibility toggle (immediately available before deferred bundles load)
@@ -3496,9 +3496,6 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <button type="button" id="btn-theme-toggle" class="theme-toggle-btn" title="Toggle dark mode" aria-label="Toggle dark mode" onclick="toggleTheme()">
-            <i data-lucide="moon" style="width:17px;height:17px;"></i>
-          </button>
           <!-- Admin Real-Time Campaign Intent Alerts Bell & Dropdown -->
           <div style="position:relative;" id="topbar-alerts-wrapper">
             <button type="button" id="btn-admin-campaign-alerts" class="credit-pill" style="display:none;cursor:pointer;background:#ffffff;border:1px solid #c7d2fe;padding:5px 10px;gap:6px;" title="Real-time Campaign Intent Alerts" onclick="toggleAdminCampaignAlertsDropdown()">

@@ -509,23 +509,6 @@ window.renderTableSkeleton = function(tbodyId, colCount = 8, rowCount = 4) {
   tbody.innerHTML = rows.join('');
 };
 
-// ---- Theme (dark mode toggle; light default, system preference first time) ----
-function syncThemeToggleIcon() {
-  const btn = document.getElementById('btn-theme-toggle');
-  if (!btn) return;
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  btn.innerHTML = '<i data-lucide="' + (dark ? 'sun' : 'moon') + '" style="width:17px;height:17px;"></i>';
-  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
-  if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
-}
-window.toggleTheme = function () {
-  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  try { localStorage.setItem('ms-theme', next); } catch (e) { /* private mode */ }
-  syncThemeToggleIcon();
-};
-document.addEventListener('DOMContentLoaded', syncThemeToggleIcon);
-
 window.switchView = function(viewId) {
   viewId = resolveMergedView(viewId);
   const mergedGroup = mergedGroupOfView[viewId];
@@ -1528,44 +1511,44 @@ function updateCreditDisplays() {
   if (currentUser.role === 'admin') {
     if (domPill) {
       domPill.style.display = 'inline-flex';
-      domPill.style.background = '#eef2ff';
-      domPill.style.borderColor = '#c7d2fe';
-      domPill.innerHTML = '<i data-lucide="shield-check" style="width:14px;height:14px;color:#4f46e5;"></i> Root Issuer <strong style="color:#4f46e5;margin-left:4px;">Master Wallet</strong>';
+      domPill.style.background = 'var(--primary-light)';
+      domPill.style.borderColor = 'var(--primary-border)';
+      domPill.innerHTML = '<i data-lucide="shield-check" style="width:14px;height:14px;color:var(--primary-text);"></i> Root Issuer <strong style="color:var(--primary-text);margin-left:4px;">Master Wallet</strong>';
     }
     if (intlPill) {
       intlPill.style.display = 'inline-flex';
       intlPill.style.cursor = 'pointer';
-      intlPill.style.background = '#ecfdf5';
-      intlPill.style.borderColor = '#a7f3d0';
+      intlPill.style.background = 'var(--success-light)';
+      intlPill.style.borderColor = 'var(--success-border)';
       intlPill.onclick = () => openOperatorDispatchModal();
       intlPill.title = 'Click to open Operator Dispatch Queue';
-      intlPill.innerHTML = '<i data-lucide="send" style="width:14px;height:14px;color:#059669;"></i> Queue: <strong id="topbar-queue-val" style="color:#059669;margin-left:3px;">0</strong>';
+      intlPill.innerHTML = '<i data-lucide="send" style="width:14px;height:14px;color:var(--success-text);"></i> Queue: <strong id="topbar-queue-val" style="color:var(--success-text);margin-left:3px;">0</strong>';
     }
   } else if (currentUser.role === 'reseller') {
     if (domPill) {
       domPill.style.display = 'inline-flex';
-      domPill.style.background = '#f0fdf4';
-      domPill.style.borderColor = '#bbf7d0';
-      domPill.innerHTML = `<i data-lucide="coins" style="width:14px;height:14px;color:#059669;"></i> India Credits: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString('en-IN')}</strong>`;
+      domPill.style.background = 'var(--success-light)';
+      domPill.style.borderColor = 'var(--success-border)';
+      domPill.innerHTML = `<i data-lucide="coins" style="width:14px;height:14px;color:var(--success-text);"></i> India Credits: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString('en-IN')}</strong>`;
     }
     if (intlPill) {
       intlPill.style.display = 'inline-flex';
-      intlPill.style.background = '#f0fdf4';
-      intlPill.style.borderColor = '#bbf7d0';
-      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:#059669;"></i> International Credits: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString('en-IN')}</strong>`;
+      intlPill.style.background = 'var(--success-light)';
+      intlPill.style.borderColor = 'var(--success-border)';
+      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:var(--success-text);"></i> International Credits: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString('en-IN')}</strong>`;
     }
   } else {
     if (domPill) {
       domPill.style.display = 'inline-flex';
       domPill.style.background = '';
       domPill.style.borderColor = '';
-      domPill.innerHTML = `<i data-lucide="wallet" style="width:14px;height:14px;color:#4f46e5;"></i> India Credits: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString('en-IN')}</strong>`;
+      domPill.innerHTML = `<i data-lucide="wallet" style="width:14px;height:14px;color:var(--primary-text);"></i> India Credits: <strong id="topbar-dom-val" style="margin-left:4px;">${domTotal.toLocaleString('en-IN')}</strong>`;
     }
     if (intlPill) {
       intlPill.style.display = 'inline-flex';
       intlPill.style.background = '';
       intlPill.style.borderColor = '';
-      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:#0ea5e9;"></i> International Credits: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString('en-IN')}</strong>`;
+      intlPill.innerHTML = `<i data-lucide="globe" style="width:14px;height:14px;color:var(--info-text);"></i> International Credits: <strong id="topbar-intl-val" style="margin-left:4px;">${intlTotal.toLocaleString('en-IN')}</strong>`;
     }
   }
 
@@ -5090,12 +5073,12 @@ async function refreshDashboardMetrics() {
       if (card2Box) card2Box.innerHTML = '<i data-lucide="smartphone" style="width:24px;height:24px;"></i>';
 
       if (card3Title) card3Title.textContent = 'Operator Dispatch Queue';
-      if (card3Val) card3Val.textContent = `${kpi.operator_queue_pending || 0} Pending`;
+      if (card3Val) card3Val.innerHTML = `${Number(kpi.operator_queue_pending || 0).toLocaleString('en-IN')}<span class="metric-suffix">Pending</span>`;
       if (card3Sub) card3Sub.textContent = 'Awaiting carrier export / dispatch';
       if (card3Box) card3Box.innerHTML = '<i data-lucide="send" style="width:24px;height:24px;"></i>';
 
       if (card4Title) card4Title.textContent = 'Active Network';
-      if (card4Val) card4Val.textContent = `${kpi.total_accounts || 0} Registered`;
+      if (card4Val) card4Val.innerHTML = `${Number(kpi.total_accounts || 0).toLocaleString('en-IN')}<span class="metric-suffix">Registered</span>`;
       if (card4Sub) card4Sub.textContent = `${kpi.total_clients || 0} Clients · ${kpi.total_resellers || 0} Resellers`;
       if (card4Box) card4Box.innerHTML = '<i data-lucide="network" style="width:24px;height:24px;"></i>';
 
@@ -5113,7 +5096,7 @@ async function refreshDashboardMetrics() {
       if (card1Box) card1Box.innerHTML = '<i data-lucide="radio" style="width:24px;height:24px;"></i>';
 
       if (card2Title) card2Title.textContent = 'Managed Sub-Accounts';
-      if (card2Val) card2Val.textContent = `${kpi.managed_clients || 0} Clients`;
+      if (card2Val) card2Val.innerHTML = `${Number(kpi.managed_clients || 0).toLocaleString('en-IN')}<span class="metric-suffix">Clients</span>`;
       if (card2Sub) card2Sub.textContent = 'Active accounts in your network';
       if (card2Box) card2Box.innerHTML = '<i data-lucide="users" style="width:24px;height:24px;"></i>';
 
