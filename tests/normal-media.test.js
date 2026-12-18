@@ -7,7 +7,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf
 
 test('Normal WhatsApp allows max 3 images + video + pdf, DP allows 4', () => {
   assert.match(campaigns, /maxGalleryImages = requestedCampaignType === 'normal' \? 3 : 4/);
-  assert.match(campaigns, /Normal WhatsApp campaign me zyada se zyada 3 images/);
+  assert.match(campaigns, /A Normal WhatsApp campaign can have at most 3 images attached/);
 });
 test('Normal does not accept DP profile file', () => {
   assert.match(campaigns, /!\['cta', 'normal'\]\.includes\(requestedCampaignType\)/);

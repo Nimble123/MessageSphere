@@ -1451,7 +1451,9 @@ test('Backend Logic & Route Guard Verification Suite', async (t) => {
   await t.test('White-Label Favicon Sanitization, Persistent Asset Recovery & Team Branding Guards', async () => {
     const fs = require('fs');
     const path = require('path');
-    const appSrc = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+    // sanitizeUrl lives in public/helpers.js since the Chunk 5 helpers split
+    const appSrc = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8')
+      + fs.readFileSync(path.join(__dirname, '../public/helpers.js'), 'utf8');
     const resellersSrc = fs.readFileSync(path.join(__dirname, '../routes/resellers.js'), 'utf8');
     const storageSrc = fs.readFileSync(path.join(__dirname, '../services/storage.js'), 'utf8');
 
