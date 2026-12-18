@@ -315,7 +315,7 @@ function buildPendingApprovalAlert({ accountType, userId, name, company, email, 
   const appDomain = String(process.env.APP_DOMAIN || '').trim();
   const panelLine = appDomain
     ? `\n🌐 <a href="https://${escapeHtml(appDomain)}">Open Admin Panel</a> → User Management → Approve Account`
-    : '\n👉 Admin Panel → User Management me jaakar "Approve Account" dabayein.';
+    : '\n👉 Go to Admin Panel → User Management and click "Approve Account".';
 
   const telegramHtml =
 `🆕 <b>NEW ${typeLabel.toUpperCase()} — APPROVAL PENDING!</b>
@@ -326,7 +326,7 @@ function buildPendingApprovalAlert({ accountType, userId, name, company, email, 
 📧 <b>Email:</b> <code>${escapeHtml(email || 'N/A')}</code>
 📞 <b>Phone:</b> <code>${escapeHtml(phone || 'N/A')}</code>
 🕒 <b>Registered At:</b> ${timeStr}
-⏳ Ye account abhi login nahi kar sakta — admin approval pending hai.${panelLine}`;
+⏳ This account cannot sign in yet — admin approval is pending.${panelLine}`;
 
   const webhookPayload = {
     event: 'pending_approval_registration',
