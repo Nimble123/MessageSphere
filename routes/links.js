@@ -13,7 +13,7 @@ const {
  */
 function buildFullShortUrl(req, code) {
   const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-  const host = req.headers.host || 'messagesphere.nmedialabs.in';
+  const host = req.headers.host || process.env.APP_DOMAIN || 'localhost';
   return `${protocol}://${host}/s/${code}`;
 }
 

@@ -142,7 +142,7 @@ function cleanProfile(body, fallbackName) {
 
   if (customDomain) {
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(customDomain)) throw new Error('Custom domain is invalid');
-    const platformDomain = (process.env.APP_DOMAIN || 'messagesphere.nmedialabs.in').toLowerCase();
+    const platformDomain = (process.env.APP_DOMAIN || '').toLowerCase();
     if (RESERVED_DOMAINS.has(customDomain) || customDomain === platformDomain) {
       throw new Error(`The domain "${customDomain}" is a platform reserved domain and cannot be claimed.`);
     }
@@ -603,7 +603,7 @@ router.delete('/:id/favicon', authenticate, requireRoles('admin'), async (req, r
 router.get('/cname-target', (req, res) => {
   return res.json({
     cname_target: PLATFORM_CNAME_TARGET,
-    platform_domain: process.env.APP_DOMAIN || 'messagesphere.nmedialabs.in',
+    platform_domain: process.env.APP_DOMAIN || '',
     instructions: `Add a CNAME record in your DNS manager pointing your custom subdomain (e.g. portal) or domain to ${PLATFORM_CNAME_TARGET}`
   });
 });

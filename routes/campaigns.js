@@ -343,8 +343,16 @@ router.post('/', authenticate, uploadFields, async (req, res) => {
   const requestedCampaignType = req.body.campaign_type || 'normal';
   const isCtaCampaignType = (requestedCampaignType === 'cta' || requestedCampaignType === 'dp_cta' || requestedCampaignType === 'own_number');
 
-  // 1. DP: Strictly JPEG or PNG, Max 3 MB (Allowed for DP, DP+CTA, and Own Number)
-  if (requestedCampaignType !== 'cta' && files['dp_file'] && files['dp_file'][0]) {
+  // Normal WhatsApp: max 3 images + 1 video + 1 PDF (domestic & international).
+  // DP broadcast: profile picture + up to 4 images + 1 video + 1 PDF.
+  const maxGalleryImages = requestedCampaignType === 'normal' ? 3 : 4;
+  if (requestedCampaignType === 'normal' && files['image_4'] && files['image_4'][0]) {
+    removeUploadedFiles(files);
+    return res.status(400).json({ error: 'Normal WhatsApp campaign me zyada se zyada 3 images attach ho sakti hain.' });
+  }
+
+  // 1. DP: Strictly JPEG or PNG, Max 3 MB (Allowed for DP, DP+CTA, and Own Number — not Normal/CTA)
+  if (!['cta', 'normal'].includes(requestedCampaignType) && files['dp_file'] && files['dp_file'][0]) {
     const dp = files['dp_file'][0];
     const ext = path.extname(dp.originalname).toLowerCase();
     const validMimes = ['image/jpeg', 'image/jpg', 'image/png'];
@@ -357,14 +365,15 @@ router.post('/', authenticate, uploadFields, async (req, res) => {
       return res.status(400).json({ error: 'DP file exceeds maximum size of 3 MB.' });
     }
     addAttachment(dp, 'dp', 'Profile Picture (DP)');
-  } else if (requestedCampaignType === 'cta' && files['dp_file']) {
+  } else if (['cta', 'normal'].includes(requestedCampaignType) && files['dp_file']) {
     removeUploadedFiles(files['dp_file']);
   }
 
-  // 2. Images 1-4, Video, and PDF: Non-CTA DP broadcast only (CTA campaigns use cta_media_file)
+  // 2. Images, Video, and PDF: Normal (max 3 images) and DP broadcast (max 4 images).
+  // CTA campaigns use cta_media_file instead. Same limits domestic & international.
   if (!isCtaCampaignType) {
     // 2. Images 1-4: Strictly JPEG or PNG, Max 3 MB each
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= maxGalleryImages; i++) {
       const key = `image_${i}`;
       if (files[key] && files[key][0]) {
         const img = files[key][0];
