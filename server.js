@@ -65,7 +65,6 @@ app.use((req, res, next) => {
 });
 
 // Static assets with enterprise caching (HTML is fresh, scripts/styles/media are cached with ETags)
-const { ROOT_UPLOADS_DIR } = require('./services/storage');
 
 app.use(express.static(path.join(__dirname, 'public'), {
   etag: true,
@@ -87,15 +86,12 @@ app.use(express.static(path.join(__dirname, 'public'), {
   }
 }));
 
-// Uploaded media & assets (supports Render persistent volume disks via UPLOADS_DIR / PERSISTENT_STORAGE_DIR)
-app.use('/uploads', express.static(ROOT_UPLOADS_DIR, {
-  etag: true,
-  maxAge: '1d',
-  setHeaders: (res) => {
-    res.set('X-Content-Type-Options', 'nosniff');
-    res.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-  }
-}));
+// Uploaded files are NEVER served as public static assets: campaign
+// attachments, reports and replies contain client data (phone numbers).
+// They are only reachable through the authenticated, ownership-checked
+// GET /api/campaigns/files/:filename route. Public white-label branding
+// (logo/favicon) is served separately via /api/resellers/logo|favicon,
+// which only serves files currently referenced as branding.
 
 // API Routes: strictly no-store to protect sensitive user and campaign data
 app.use('/api', (req, res, next) => {
