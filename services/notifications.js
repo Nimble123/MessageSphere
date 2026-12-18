@@ -299,6 +299,75 @@ ${scheduleNotice}
   }
 }
 
+/**
+ * Builds the admin alert for a registration waiting in pending_approval.
+ * Pure function (no DB/network) so it can be unit-tested.
+ * accountType: 'reseller' | 'client'
+ */
+function buildPendingApprovalAlert({ accountType, userId, name, company, email, phone, createdAt }) {
+  const typeLabel = accountType === 'reseller' ? 'Reseller' : 'Client';
+  const created = createdAt ? new Date(createdAt) : new Date();
+  const timeStr = created.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  });
+  const appDomain = String(process.env.APP_DOMAIN || '').trim();
+  const panelLine = appDomain
+    ? `\n🌐 <a href="https://${escapeHtml(appDomain)}">Open Admin Panel</a> → User Management → Approve Account`
+    : '\n👉 Admin Panel → User Management me jaakar "Approve Account" dabayein.';
+
+  const telegramHtml =
+`🆕 <b>NEW ${typeLabel.toUpperCase()} — APPROVAL PENDING!</b>
+━━━━━━━━━━━━━━━━━━━━━
+🏷 <b>Account Type:</b> ${typeLabel}
+👤 <b>Name:</b> ${escapeHtml(name || 'N/A')}
+🏢 <b>Company:</b> ${escapeHtml(company || 'N/A')}
+📧 <b>Email:</b> <code>${escapeHtml(email || 'N/A')}</code>
+📞 <b>Phone:</b> <code>${escapeHtml(phone || 'N/A')}</code>
+🕒 <b>Registered At:</b> ${timeStr}
+⏳ Ye account abhi login nahi kar sakta — admin approval pending hai.${panelLine}`;
+
+  const webhookPayload = {
+    event: 'pending_approval_registration',
+    accountType: accountType === 'reseller' ? 'reseller' : 'client',
+    user: {
+      id: userId || null,
+      name: name || null,
+      company: company || null,
+      email: email || null,
+      phone: phone || null
+    },
+    status: 'pending_approval',
+    createdAt: created.toISOString()
+  };
+
+  return { telegramHtml, webhookPayload };
+}
+
+/**
+ * Fire-and-forget admin alert for a pending-approval registration.
+ * Sends via Telegram and/or admin webhook only if configured in
+ * system_settings (or env); silently skips otherwise. Never throws.
+ */
+function dispatchPendingApprovalAlert(details) {
+  setImmediate(async () => {
+    try {
+      const settings = await getNotificationSettings();
+      const { telegramHtml, webhookPayload } = buildPendingApprovalAlert(details);
+
+      if (settings.telegram_enabled && settings.telegram_bot_token && settings.telegram_chat_id) {
+        await sendTelegramMessage(settings.telegram_bot_token, settings.telegram_chat_id, telegramHtml);
+      }
+      if (settings.webhook_enabled && settings.admin_alert_webhook) {
+        await sendWebhookNotification(settings.admin_alert_webhook, webhookPayload);
+      }
+    } catch (err) {
+      console.error('[PENDING APPROVAL ALERT FAILED]:', err.message);
+    }
+  });
+}
+
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
@@ -313,5 +382,7 @@ module.exports = {
   updateNotificationSettings,
   sendTelegramMessage,
   sendWebhookNotification,
-  recordAndDispatchCampaignAlert
+  recordAndDispatchCampaignAlert,
+  buildPendingApprovalAlert,
+  dispatchPendingApprovalAlert
 };
