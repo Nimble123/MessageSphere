@@ -1462,7 +1462,7 @@ test('Backend Logic & Route Guard Verification Suite', async (t) => {
       'sanitizeUrl must permit /api/resellers/favicon/ so uploaded favicons render in browser tabs and previews'
     );
     assert.ok(
-      appSrc.includes('currentUser.resellerId || currentUser.reseller_id'),
+      appSrc.includes('const resolvedResellerId = currentUser.resellerId;'),
       'Managing Partner support card must resolve camelCase resellerId returned by auth endpoints'
     );
     assert.ok(
