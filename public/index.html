@@ -11108,8 +11108,8 @@
                 <i data-lucide="building-2" style="width:14px;height:14px;color:#4f46e5;"></i> Business Profile
               </h5>
               <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;font-size:0.82rem;">
-                <span style="color:var(--slate-500);">Full Name:</span>
-                <strong id="u360-info-name">-</strong>
+                <label for="u360-info-name" style="color:var(--slate-500);">Full Name:</label>
+                <input type="text" id="u360-info-name" class="form-input" style="padding:5px 9px;font-size:0.82rem;" placeholder="Full name" autocomplete="off">
                 <span style="color:var(--slate-500);">Login Email:</span>
                 <span>
                   <span style="display:flex;gap:6px;align-items:center;">
@@ -11118,14 +11118,20 @@
                   </span>
                   <span style="display:block;margin-top:4px;font-size:0.72rem;color:var(--slate-500);line-height:1.4;">This is the email the user signs in with. After changing, they must sign in with the new email.</span>
                 </span>
-                <span style="color:var(--slate-500);">Company:</span>
-                <strong id="u360-info-company">-</strong>
-                <span style="color:var(--slate-500);">GSTIN:</span>
-                <strong id="u360-info-gstin">-</strong>
-                <span style="color:var(--slate-500);">Phone:</span>
-                <strong id="u360-info-phone">-</strong>
-                <span style="color:var(--slate-500);">Business Address:</span>
-                <span id="u360-info-address" style="color:var(--slate-700);">-</span>
+                <label for="u360-info-company" style="color:var(--slate-500);">Company:</label>
+                <input type="text" id="u360-info-company" class="form-input" style="padding:5px 9px;font-size:0.82rem;" placeholder="Company name" autocomplete="off">
+                <label for="u360-info-gstin" style="color:var(--slate-500);">GSTIN:</label>
+                <span>
+                  <input type="text" id="u360-info-gstin" class="form-input" style="width:100%;padding:5px 9px;font-size:0.82rem;text-transform:uppercase;" placeholder="e.g. 27ABCDE1234F1Z5" maxlength="15" autocomplete="off">
+                  <span style="display:block;margin-top:4px;font-size:0.72rem;color:var(--slate-500);line-height:1.4;">15-character GST number. Leave empty if not registered.</span>
+                </span>
+                <label for="u360-info-phone" style="color:var(--slate-500);">Phone:</label>
+                <input type="tel" id="u360-info-phone" class="form-input" style="padding:5px 9px;font-size:0.82rem;" placeholder="Phone number" autocomplete="off">
+                <label for="u360-info-address" style="color:var(--slate-500);">Business Address:</label>
+                <textarea id="u360-info-address" class="form-input" rows="3" style="padding:5px 9px;font-size:0.82rem;resize:vertical;" placeholder="Business address"></textarea>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+                <button type="button" id="u360-btn-save-profile" class="btn-action btn-action-primary" onclick="saveUser360Profile()" style="padding:7px 16px;font-size:0.8rem;font-weight:700;">Save profile</button>
               </div>
             </div>
 
@@ -11811,7 +11817,7 @@
   <script defer src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js" integrity="sha384-tTkFttkBclaU1cloKwOi9xk3pbao3VZxTjLNBt8iFABWDBQibbAbWpVmO28zMuxq" crossorigin="anonymous"></script>
 
   <!-- APPLICATION JAVASCRIPT (helpers first: pure functions used by app.js) -->
-  <script defer src="helpers.js?v=202612181726"></script>
-  <script defer src="app.js?v=202612181726"></script>
+  <script defer src="helpers.js?v=202612191030"></script>
+  <script defer src="app.js?v=202612191030"></script>
 </body>
 </html>

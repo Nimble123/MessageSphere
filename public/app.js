@@ -15864,11 +15864,21 @@ window.openUser360Modal = async function(userId, evt) {
       const changeEmailBtn = document.getElementById('u360-btn-change-email');
       if (changeEmailBtn) changeEmailBtn.style.display = canChangeEmail ? '' : 'none';
     }
-    document.getElementById('u360-info-name').textContent = user.fullName || '—';
-    document.getElementById('u360-info-company').textContent = user.companyName || '—';
-    document.getElementById('u360-info-gstin').textContent = user.gstin || '—';
-    document.getElementById('u360-info-phone').textContent = user.phone || '—';
-    document.getElementById('u360-info-address').textContent = user.businessAddress || '—';
+    const canEditProfile = Boolean(currentUser && user.id !== currentUser.id &&
+      (currentUser.role === 'admin' || currentUser.role === 'reseller'));
+    const profileFields = [
+      ['u360-info-name', user.fullName],
+      ['u360-info-company', user.companyName],
+      ['u360-info-gstin', user.gstin],
+      ['u360-info-phone', user.phone],
+      ['u360-info-address', user.businessAddress]
+    ];
+    profileFields.forEach(([id, value]) => {
+      const field = document.getElementById(id);
+      if (field) { field.value = value || ''; field.disabled = !canEditProfile; }
+    });
+    const saveProfileBtn = document.getElementById('u360-btn-save-profile');
+    if (saveProfileBtn) saveProfileBtn.style.display = canEditProfile ? '' : 'none';
 
     document.getElementById('u360-info-id').textContent = `#${user.id}`;
     document.getElementById('u360-info-role').textContent = user.role.toUpperCase();
@@ -16328,6 +16338,77 @@ window.quickToggleRefundDestination = async function() {
     if (typeof loadUsers === 'function') loadUsers();
   } catch (err) {
     showToast('error', 'Update Failed', err.message);
+  }
+};
+
+window.saveUser360Profile = async function() {
+  if (!current360User || !current360User.id) return;
+  const read = (id) => String(document.getElementById(id)?.value || '').trim();
+  const values = {
+    full_name: read('u360-info-name'),
+    company_name: read('u360-info-company'),
+    gstin: read('u360-info-gstin').toUpperCase(),
+    phone: read('u360-info-phone'),
+    business_address: read('u360-info-address')
+  };
+  if (!values.full_name) {
+    showToast('error', 'Profile', 'Full name cannot be empty.');
+    return;
+  }
+  if (!values.phone) {
+    showToast('error', 'Profile', 'Phone number cannot be empty.');
+    return;
+  }
+  if (values.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(values.gstin)) {
+    showToast('error', 'Profile', 'GSTIN does not look valid. It should be 15 characters, for example 27ABCDE1234F1Z5.');
+    return;
+  }
+  const current = {
+    full_name: String(current360User.fullName || '').trim(),
+    company_name: String(current360User.companyName || '').trim(),
+    gstin: String(current360User.gstin || '').trim().toUpperCase(),
+    phone: String(current360User.phone || '').trim(),
+    business_address: String(current360User.businessAddress || '').trim()
+  };
+  const changed = {};
+  Object.keys(values).forEach((key) => {
+    if (values[key] !== current[key]) changed[key] = values[key];
+  });
+  if (Object.keys(changed).length === 0) {
+    showToast('info', 'Profile', 'No changes to save.');
+    return;
+  }
+
+  const btn = document.getElementById('u360-btn-save-profile');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  try {
+    const res = await apiFetch(`/users/${current360User.id}/settings`, {
+      method: 'PATCH',
+      body: JSON.stringify(changed)
+    });
+    const saved = res?.user || {};
+    current360User.fullName = saved.full_name ?? values.full_name;
+    current360User.companyName = saved.company_name ?? values.company_name;
+    current360User.gstin = saved.gstin ?? values.gstin;
+    current360User.phone = saved.phone ?? values.phone;
+    current360User.businessAddress = values.business_address;
+    const gstinInput = document.getElementById('u360-info-gstin');
+    if (gstinInput) gstinInput.value = current360User.gstin || '';
+    const headerName = document.getElementById('u360-name');
+    if (headerName) headerName.textContent = current360User.fullName || current360User.email;
+    const avatar = document.getElementById('u360-avatar');
+    if (avatar && current360User.fullName) avatar.textContent = current360User.fullName.trim().charAt(0).toUpperCase();
+    const headerPhone = document.getElementById('u360-phone');
+    if (headerPhone) headerPhone.innerHTML = current360User.phone ? `<i data-lucide="phone" style="width:13px;height:13px;display:inline;vertical-align:-1px;"></i> ${escapeHtml(current360User.phone)}` : '';
+    const headerCompany = document.getElementById('u360-company');
+    if (headerCompany) headerCompany.innerHTML = current360User.companyName ? `<i data-lucide="building" style="width:13px;height:13px;display:inline;vertical-align:-1px;"></i> ${escapeHtml(current360User.companyName)}` : '';
+    showToast('success', 'Profile Saved', 'User profile details have been updated.');
+    if (typeof loadUsers === 'function') loadUsers();
+    if (window.lucide) lucide.createIcons();
+  } catch (err) {
+    showToast('error', 'Could Not Save Profile', err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save profile'; }
   }
 };
 
