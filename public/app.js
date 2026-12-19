@@ -15855,6 +15855,15 @@ window.openUser360Modal = async function(userId, evt) {
 
     // Tab 4: Business & Security Details
     current360User = user;
+    const emailInput = document.getElementById('u360-info-email');
+    if (emailInput) {
+      emailInput.value = user.email || '';
+      const canChangeEmail = Boolean(currentUser && user.id !== currentUser.id &&
+        (currentUser.role === 'admin' || currentUser.role === 'reseller'));
+      emailInput.disabled = !canChangeEmail;
+      const changeEmailBtn = document.getElementById('u360-btn-change-email');
+      if (changeEmailBtn) changeEmailBtn.style.display = canChangeEmail ? '' : 'none';
+    }
     document.getElementById('u360-info-name').textContent = user.fullName || '—';
     document.getElementById('u360-info-company').textContent = user.companyName || '—';
     document.getElementById('u360-info-gstin').textContent = user.gstin || '—';
@@ -16319,6 +16328,43 @@ window.quickToggleRefundDestination = async function() {
     if (typeof loadUsers === 'function') loadUsers();
   } catch (err) {
     showToast('error', 'Update Failed', err.message);
+  }
+};
+
+window.changeUserLoginEmail = async function() {
+  if (!current360User || !current360User.id) return;
+  const input = document.getElementById('u360-info-email');
+  const newEmail = String(input?.value || '').trim().toLowerCase();
+  const oldEmail = String(current360User.email || '').trim().toLowerCase();
+  if (!newEmail) {
+    showToast('error', 'Login Email', 'Enter a valid email address.');
+    return;
+  }
+  if (newEmail === oldEmail) {
+    showToast('info', 'Login Email', 'This is already the login email for this user.');
+    return;
+  }
+  if (!confirm(`Change login email for this user?\n\nFrom: ${oldEmail}\nTo: ${newEmail}\n\nAfter changing, they must sign in with the new email. Their password stays the same.`)) return;
+
+  const btn = document.getElementById('u360-btn-change-email');
+  if (btn) { btn.disabled = true; btn.textContent = 'Changing...'; }
+  try {
+    const res = await apiFetch(`/users/${current360User.id}/settings`, {
+      method: 'PATCH',
+      body: JSON.stringify({ email: newEmail })
+    });
+    const savedEmail = res?.user?.email || newEmail;
+    current360User.email = savedEmail;
+    if (input) input.value = savedEmail;
+    const headerEmail = document.getElementById('u360-email');
+    if (headerEmail) headerEmail.innerHTML = `<i data-lucide="mail" style="width:13px;height:13px;display:inline;vertical-align:-1px;"></i> ${escapeHtml(savedEmail)}`;
+    showToast('success', 'Login Email Changed', `This user will now sign in with ${savedEmail}.`);
+    if (typeof loadUsers === 'function') loadUsers();
+    if (window.lucide) lucide.createIcons();
+  } catch (err) {
+    showToast('error', 'Could Not Change Email', err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Change'; }
   }
 };
 

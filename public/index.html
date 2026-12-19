@@ -11110,6 +11110,14 @@
               <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;font-size:0.82rem;">
                 <span style="color:var(--slate-500);">Full Name:</span>
                 <strong id="u360-info-name">-</strong>
+                <span style="color:var(--slate-500);">Login Email:</span>
+                <span>
+                  <span style="display:flex;gap:6px;align-items:center;">
+                    <input type="email" id="u360-info-email" class="form-input" style="flex:1;min-width:0;padding:5px 9px;font-size:0.82rem;" placeholder="user@example.com" autocomplete="off">
+                    <button type="button" id="u360-btn-change-email" class="btn-action btn-action-primary" onclick="changeUserLoginEmail()" style="padding:5px 11px;font-size:0.74rem;font-weight:700;white-space:nowrap;">Change</button>
+                  </span>
+                  <span style="display:block;margin-top:4px;font-size:0.72rem;color:var(--slate-500);line-height:1.4;">This is the email the user signs in with. After changing, they must sign in with the new email.</span>
+                </span>
                 <span style="color:var(--slate-500);">Company:</span>
                 <strong id="u360-info-company">-</strong>
                 <span style="color:var(--slate-500);">GSTIN:</span>
