@@ -14592,11 +14592,31 @@ if (btnVerifyMyDomain) {
   });
 }
 
+// DNS guidance Host value follows the custom subdomain being entered:
+// marketing.aption.in -> Host "marketing". Empty/invalid shows the
+// "portal" example so the box never shows a wrong record to add.
+function updateBrandCnameHost() {
+  const hostEl = document.getElementById('brand-cname-host-code');
+  if (!hostEl) return;
+  const raw = (brandFields.custom_domain?.value || '').trim().toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]
+    .split(':')[0]
+    .replace(/\.$/, '');
+  const firstLabel = raw.split('.')[0] || '';
+  const isValidLabel = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(firstLabel) && firstLabel.length <= 63;
+  hostEl.textContent = isValidLabel ? firstLabel : 'portal';
+}
+if (brandFields.custom_domain) {
+  brandFields.custom_domain.addEventListener('input', updateBrandCnameHost);
+}
+updateBrandCnameHost();
+
 // 1-Click Copy CNAME Target
 const btnCopyCname = document.getElementById('btn-copy-cname-target');
 if (btnCopyCname) {
   btnCopyCname.addEventListener('click', async () => {
-    const targetCode = document.getElementById('brand-cname-target-code')?.textContent || 'messagesphere.onrender.com';
+    const targetCode = document.getElementById('brand-cname-target-code')?.textContent || 'marketing-k3pp.onrender.com';
     try {
       await navigator.clipboard.writeText(targetCode.trim());
       btnCopyCname.innerHTML = '<i data-lucide="check" style="width:12px;height:12px;"></i> Copied! ✓';
@@ -14623,7 +14643,8 @@ async function loadMyBrandProfile() {
     cnameTargetEl.textContent = cnameData.cname_target;
   }
   Object.entries(brandFields).forEach(([key, field]) => { if (field) field.value = profile?.[key] || ''; });
-  
+  updateBrandCnameHost();
+
   if (brandColorPicker && /^#[0-9A-Fa-f]{6}$/.test(profile?.accent_color || '')) {
     brandColorPicker.value = profile.accent_color;
   }
