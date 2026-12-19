@@ -5,6 +5,7 @@ const { query, getClient, initializeUserCredits, CREDIT_TYPES, DESTINATIONS } = 
 const { authenticate, requireRoles, getEffectiveRole, isRootAdmin, JWT_SECRET } = require('../middleware/auth');
 const { logAudit } = require('../services/audit');
 const { isValidEmail } = require('../services/telecom');
+const { loginEmailChangeDecision } = require('../services/loginEmail');
 const { hashPassword } = require('../services/hasher');
 
 // GET /api/users - List users
@@ -764,7 +765,7 @@ router.patch('/:id/settings', authenticate, requireRoles('admin', 'reseller'), a
   const targetId = parseInt(req.params.id, 10);
   if (isNaN(targetId)) return res.status(400).json({ error: 'Invalid user ID' });
 
-  const { tax_mode, refund_destination, full_name, company_name, phone, gstin, business_address } = req.body;
+  const { tax_mode, refund_destination, full_name, company_name, phone, gstin, business_address, email } = req.body;
 
   try {
     const userCheck = await query('SELECT id, email, role, reseller_id FROM users WHERE id = $1', [targetId]);
@@ -781,9 +782,30 @@ router.patch('/:id/settings', authenticate, requireRoles('admin', 'reseller'), a
       return res.status(403).json({ error: 'Permission denied: You can only update your own users' });
     }
 
+    // Login email change: validated, disposable domains blocked (same as
+    // registration), unique across all users (case-insensitive).
+    const emailDecision = loginEmailChangeDecision(email, targetUser.email);
+    if (emailDecision.error) {
+      return res.status(400).json({ error: emailDecision.error });
+    }
+    if (emailDecision.changed) {
+      const dupe = await query(
+        'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
+        [emailDecision.email, targetId]
+      );
+      if (dupe.rows.length > 0) {
+        return res.status(400).json({ error: 'User with this email already exists' });
+      }
+    }
+
     const updates = [];
     const values = [];
     let pIdx = 1;
+
+    if (emailDecision.changed) {
+      updates.push(`email = $${pIdx++}`);
+      values.push(emailDecision.email);
+    }
 
     if (tax_mode !== undefined && ['with_gst', 'non_gst'].includes(tax_mode)) {
       updates.push(`tax_mode = $${pIdx++}`);
@@ -831,8 +853,10 @@ router.patch('/:id/settings', authenticate, requireRoles('admin', 'reseller'), a
         actorId: req.user.id,
         entityType: 'user',
         entityId: targetId,
-        action: 'user_settings_updated',
-        details: { updatedFields: updates }
+        action: emailDecision.changed ? 'user_login_email_changed' : 'user_settings_updated',
+        details: emailDecision.changed
+          ? { updatedFields: updates, oldEmail: targetUser.email, newEmail: emailDecision.email }
+          : { updatedFields: updates }
       });
       await client.query('COMMIT');
     } catch (setErr) {
@@ -847,6 +871,9 @@ router.patch('/:id/settings', authenticate, requireRoles('admin', 'reseller'), a
       user: updatedUser
     });
   } catch (err) {
+    if (err && err.code === '23505') {
+      return res.status(400).json({ error: 'User with this email already exists' });
+    }
     console.error('Update user settings error:', err);
     return res.status(500).json({ error: 'Failed to update user settings' });
   }
