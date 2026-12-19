@@ -841,7 +841,7 @@ router.patch('/:id/settings', authenticate, requireRoles('admin', 'reseller'), a
     }
 
     values.push(targetId);
-    const updateSql = `UPDATE users SET ${updates.join(', ')} WHERE id = $${pIdx} RETURNING id, email, role, full_name, company_name, phone, gstin, tax_mode, refund_destination`;
+    const updateSql = `UPDATE users SET ${updates.join(', ')} WHERE id = $${pIdx} RETURNING id, email, role, full_name, company_name, phone, gstin, business_address, tax_mode, refund_destination`;
 
     const client = await getClient();
     let updatedUser;
